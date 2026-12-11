@@ -28,7 +28,7 @@ export function TradingIdentitySection({
   // Selected category's subcategories
   const availableSubcategories = useMemo(() => {
     if (!data.businessCategory) return [];
-    const found = BUSINESS_CATEGORIES.find((c) => c.category === data.businessCategory);
+    const found = BUSINESS_CATEGORIES.find((c) => c.code === data.businessCategory || c.category === data.businessCategory);
     return found ? found.subcategories : [];
   }, [data.businessCategory]);
 
@@ -94,7 +94,7 @@ export function TradingIdentitySection({
             </SelectTrigger>
             <SelectContent>
               {BUSINESS_CATEGORIES.map((cat) => (
-                <SelectItem key={cat.category} value={cat.category}>
+                <SelectItem key={cat.code} value={cat.code}>
                   {cat.category}
                 </SelectItem>
               ))}
@@ -147,3 +147,4 @@ export function TradingIdentitySection({
     </div>
   );
 }
+

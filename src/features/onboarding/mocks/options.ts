@@ -170,10 +170,12 @@ export const ENTITY_TYPE_OPTIONS: EntityTypeOption[] = [
 ];
 
 export const BUSINESS_CATEGORIES: {
+  code: string;
   category: string;
   subcategories: string[];
 }[] = [
   {
+    code: "SOFTWARE_TECHNOLOGY_SAAS",
     category: "Software & Technology (SaaS)",
     subcategories: [
       "Enterprise SaaS Solutions",
@@ -184,6 +186,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "ECOMMERCE_DIGITAL_RETAIL",
     category: "E-Commerce & Digital Retail",
     subcategories: [
       "Apparel & Fashion Retail",
@@ -194,6 +197,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "FINANCIAL_SERVICES_FINTECH",
     category: "Financial Services & FinTech",
     subcategories: [
       "Payment Intermediaries & Gateways",
@@ -204,6 +208,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "EDUCATION_EDTECH",
     category: "Education & EdTech",
     subcategories: [
       "K-12 Online Learning",
@@ -213,6 +218,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "HEALTHCARE_PHARMACEUTICALS",
     category: "Healthcare & Pharmaceuticals",
     subcategories: [
       "Telemedicine & Digital Consultations",
@@ -222,6 +228,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "LOGISTICS_SUPPLY_CHAIN_TRANSPORT",
     category: "Logistics, Supply Chain & Transport",
     subcategories: [
       "On-demand Courier & Last-Mile Delivery",
@@ -231,6 +238,7 @@ export const BUSINESS_CATEGORIES: {
     ],
   },
   {
+    code: "HOSPITALITY_TRAVEL_EVENTS",
     category: "Hospitality, Travel & Events",
     subcategories: [
       "Hotel & Accommodation Booking",
@@ -345,3 +353,4 @@ export const MOCK_IFSC_DIRECTORY: Record<string, MockIfscRecord> = {
     state: "Maharashtra",
   },
 };
+
