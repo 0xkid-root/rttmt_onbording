@@ -130,7 +130,7 @@ export const SAMPLE_DEMO_FORM_DATA: OnboardingFormData = {
     email: "compliance@rttmt.com",
     isEmailVerified: true,
     phone: "9876543210",
-    isPhoneVerified: true,
+    isPhoneVerified: false,
     password: "Password@123",
     confirmPassword: "Password@123",
     agreeToTerms: true,

@@ -34,7 +34,7 @@ export function ContactVerificationFields({
     return isOfficialCompanyEmail(data.email);
   }, [data.email]);
 
-  // Real-time evaluation of Aadhaar mobile eligibility
+  // Real-time evaluation of mobile eligibility
   const phoneValidation = useMemo(() => {
     if (!data.phone || !data.phone.trim()) return null;
     return isValidIndianMobileNumber(data.phone);
@@ -219,7 +219,7 @@ export function ContactVerificationFields({
           </p>
         )}
 
-        {/* Valid Aadhaar-ready mobile indicator */}
+        {/* Valid mobile indicator */}
         {!data.isPhoneVerified && phoneValidation?.isValid && (
           <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 pt-0.5">
             <CheckCircle2 className="size-3.5 shrink-0" />

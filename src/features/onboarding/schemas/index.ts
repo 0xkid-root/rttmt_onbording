@@ -41,21 +41,21 @@ export const step1AccountSchema = z
         }
       ),
     isEmailVerified: z.boolean().refine((val) => val === true, {
-      message: "Please complete mock OTP verification for your official company email",
+      message: "Please verify your official company email",
     }),
     phone: z
       .string()
       .trim()
-      .min(1, "Aadhaar-linked mobile number is required")
+      .min(1, "Mobile number is required")
       .refine(
         (val) => isValidIndianMobileNumber(val).isValid,
         {
           message:
-            "Enter a valid 10-digit Aadhaar-linked Indian mobile number (starts with 6-9)",
+            "Enter a valid 10-digit Indian mobile number (starts with 6-9)",
         }
       ),
     isPhoneVerified: z.boolean().refine((val) => val === true, {
-      message: "Please complete mock OTP verification for your Aadhaar-linked mobile number",
+      message: "Please verify your mobile number with the OTP sent to your registered mobile number",
     }),
     password: z
       .string()

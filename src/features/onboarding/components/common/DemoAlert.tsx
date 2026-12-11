@@ -14,10 +14,9 @@ export function DemoAlert() {
         <div className="flex items-start gap-2.5">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" />
           <div>
-            <span className="font-semibold text-primary">Simulated Sandbox Environment: </span>
+            <span className="font-semibold text-primary">Development Preview:</span>
             <span className="text-muted-foreground">
-              All OTPs, MCA registry queries, and penny-drop bank checks are simulated for demonstration.
-              Demo OTP code is <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">123456</code>.
+              {" "}Account Verification uses the live backend. Other provider integrations may remain in demo mode until their APIs are connected.
             </span>
           </div>
         </div>

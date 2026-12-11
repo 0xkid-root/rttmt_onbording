@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, Sparkles, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,18 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DEMO_OTP_CODE, verifyEmailOtp, verifyPhoneOtp } from "../../services/otpService";
+import { getApiErrorMessage } from "@/api/axiosInstance";
+import {
+  useSendEmailOtp,
+  useSendMobileOtp,
+  useVerifyEmailOtp,
+  useVerifyMobileOtp,
+} from "../../account-verification/hooks/useAccountVerification";
 
 interface OtpVerificationDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  type: "EMAIL" | "PHONE";
+  type: "EMAIL" | "MOBILE";
   target: string;
   onSuccess: () => void;
 }
@@ -30,28 +36,21 @@ export function OtpVerificationDialog({
   onSuccess,
 }: OtpVerificationDialogProps) {
   const [otp, setOtp] = useState("");
-  const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [countdown, setCountdown] = useState(30);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const sendEmailOtp = useSendEmailOtp();
+  const verifyEmailOtpMutation = useVerifyEmailOtp();
+  const sendMobileOtp = useSendMobileOtp();
+  const verifyMobileOtpMutation = useVerifyMobileOtp();
+  const isVerifying = verifyEmailOtpMutation.isPending || verifyMobileOtpMutation.isPending;
 
   useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => {
-        setOtp("");
-        setErrorMessage(null);
-        setCountdown(30);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || countdown <= 0) return;
+    if (!isOpen || resendCooldown <= 0) return;
     const timer = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldown((value) => (value > 0 ? value - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isOpen, countdown]);
+  }, [isOpen, resendCooldown]);
 
   const handleVerify = async () => {
     if (otp.length < 6) {
@@ -59,68 +58,65 @@ export function OtpVerificationDialog({
       return;
     }
 
-    setIsVerifying(true);
     setErrorMessage(null);
 
     try {
       const result =
         type === "EMAIL"
-          ? await verifyEmailOtp(target, otp)
-          : await verifyPhoneOtp(target, otp);
+          ? await verifyEmailOtpMutation.mutateAsync(otp)
+          : await verifyMobileOtpMutation.mutateAsync(otp);
 
       if (result.verified) {
         onSuccess();
+        setOtp("");
         onClose();
       } else {
         setErrorMessage(result.message);
       }
-    } catch {
-      setErrorMessage("Failed to verify OTP. Please try again.");
-    } finally {
-      setIsVerifying(false);
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error));
     }
   };
 
-  const handleFillDemo = () => {
-    setOtp(DEMO_OTP_CODE);
+  const handleClose = () => {
+    setOtp("");
     setErrorMessage(null);
+    setResendCooldown(0);
+    onClose();
+  };
+
+  const handleResend = async () => {
+    setOtp("");
+    setErrorMessage(null);
+    setResendCooldown(60);
+
+    try {
+      if (type === "EMAIL") {
+        await sendEmailOtp.mutateAsync(target);
+      } else {
+        await sendMobileOtp.mutateAsync(target.replace(/\D/g, "").slice(-10));
+      }
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error));
+    }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader className="text-left">
           <div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary mb-2">
             <ShieldCheck className="size-6" />
           </div>
           <DialogTitle className="text-lg font-bold text-foreground">
-            Verify {type === "EMAIL" ? "Official Company Email" : "Aadhaar-Linked Mobile"}
+            Verify {type === "EMAIL" ? "Official Company Email" : "Mobile Number"}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             Enter the 6-digit verification code sent to{" "}
-            {type === "EMAIL" ? "your official company email " : "your Aadhaar-registered mobile number "}
+            {type === "EMAIL" ? "your official company email " : "your mobile number "}
             <span className="font-semibold text-foreground">{target}</span>.
           </DialogDescription>
         </DialogHeader>
-
-        {/* Demo Hint Banner */}
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-foreground flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="size-4 text-primary shrink-0" />
-            <span>
-              Simulated sandbox OTP code is <strong className="font-mono text-sm text-primary">{DEMO_OTP_CODE}</strong>
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={handleFillDemo}
-            className="h-6 text-[11px] font-semibold text-primary hover:bg-primary/10"
-          >
-            Auto-Fill Demo
-          </Button>
-        </div>
 
         {/* OTP Input */}
         <div className="space-y-3 py-2">
@@ -149,12 +145,18 @@ export function OtpVerificationDialog({
           )}
 
           <div className="text-center text-xs text-muted-foreground">
-            {countdown > 0 ? (
-              <span>Resend code in <strong className="text-foreground">{countdown}s</strong></span>
+            {resendCooldown > 0 ? (
+              <span>
+                Resend OTP Code in{" "}
+                <span className="font-semibold text-foreground">
+                  {Math.floor(resendCooldown / 60)}:
+                  {String(resendCooldown % 60).padStart(2, "0")}
+                </span>
+              </span>
             ) : (
               <button
                 type="button"
-                onClick={() => setCountdown(30)}
+                onClick={handleResend}
                 className="text-primary hover:underline font-medium"
               >
                 Resend OTP Code
@@ -164,7 +166,7 @@ export function OtpVerificationDialog({
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isVerifying}>
+          <Button type="button" variant="ghost" onClick={handleClose} disabled={isVerifying}>
             Cancel
           </Button>
           <Button

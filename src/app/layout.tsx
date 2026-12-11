@@ -3,6 +3,8 @@ import "./globals.css";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Toaster } from "sonner";
+import { ReduxProvider } from "./providers/ReduxProvider";
+import { QueryProvider } from "./providers/QueryProvider";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -26,7 +28,9 @@ export default function RootLayout({
         className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary"
         suppressHydrationWarning
       >
-        {children}
+        <ReduxProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </ReduxProvider>
         <Toaster richColors position="top-right" />
       </body>
     </html>

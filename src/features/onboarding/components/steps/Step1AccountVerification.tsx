@@ -8,41 +8,63 @@ import { OtpVerificationDialog } from "../common/OtpVerificationDialog";
 import { Step1AccountData } from "../../types";
 import { ContactVerificationFields } from "./step1/ContactVerificationFields";
 import { PasswordCredentialsFields } from "./step1/PasswordCredentialsFields";
+import { useAppDispatch } from "@/store/hooks";
+import { clearEmailVerification, clearMobileVerification } from "@/store/slices/verificationSlice";
+import { useSendEmailOtp, useSendMobileOtp } from "../../account-verification/hooks/useAccountVerification";
+import { getApiErrorMessage } from "@/api/axiosInstance";
+import { toast } from "sonner";
 
 export function Step1AccountVerification() {
   const { formData, updateStepData, stepErrors } = useOnboarding();
   const data = formData.step1;
+  const dispatch = useAppDispatch();
 
   const [otpModalState, setOtpModalState] = useState<{
     isOpen: boolean;
-    type: "EMAIL" | "PHONE";
+    type: "EMAIL" | "MOBILE";
     target: string;
   }>({
     isOpen: false,
     type: "EMAIL",
     target: "",
   });
+  const sendEmailOtp = useSendEmailOtp();
+  const sendMobileOtp = useSendMobileOtp();
 
   const handleUpdate = (updates: Partial<Step1AccountData>) => {
+    if ("email" in updates) {
+      dispatch(clearEmailVerification());
+    } else if ("phone" in updates) {
+      dispatch(clearMobileVerification());
+    }
+    if (updates.isEmailVerified === false) {
+      dispatch(clearEmailVerification());
+    }
+    if (updates.isPhoneVerified === false) {
+      dispatch(clearMobileVerification());
+    }
     updateStepData("step1", updates);
   };
 
-  const handleOpenEmailOtp = () => {
+  const handleOpenEmailOtp = async () => {
     if (!data.email || !data.email.includes("@")) return;
-    setOtpModalState({
-      isOpen: true,
-      type: "EMAIL",
-      target: data.email,
-    });
+    try {
+      await sendEmailOtp.mutateAsync(data.email);
+      setOtpModalState({ isOpen: true, type: "EMAIL", target: data.email });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
   };
 
-  const handleOpenPhoneOtp = () => {
+  const handleOpenPhoneOtp = async () => {
     if (!data.phone || data.phone.length < 10) return;
-    setOtpModalState({
-      isOpen: true,
-      type: "PHONE",
-      target: `+91 ${data.phone}`,
-    });
+    const mobileNumber = data.phone.replace(/\D/g, "").slice(-10);
+    try {
+      await sendMobileOtp.mutateAsync(mobileNumber);
+      setOtpModalState({ isOpen: true, type: "MOBILE", target: mobileNumber });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
   };
 
   return (
@@ -115,13 +137,14 @@ export function Step1AccountVerification() {
 
       {/* OTP Verification Modal */}
       <OtpVerificationDialog
+        key={`${otpModalState.type}-${otpModalState.target}-${otpModalState.isOpen}`}
         isOpen={otpModalState.isOpen}
-        onClose={() =>
+        onClose={() => {
           setOtpModalState((prev) => ({
             ...prev,
             isOpen: false,
-          }))
-        }
+          }));
+        }}
         type={otpModalState.type}
         target={otpModalState.target}
         onSuccess={() => {

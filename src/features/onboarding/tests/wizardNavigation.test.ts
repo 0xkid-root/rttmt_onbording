@@ -124,7 +124,7 @@ async function runWizardNavigationTests() {
     // C. Step 1 is valid, but Step 2 is empty -> attempt jump to Step 6
     const partialForm: OnboardingFormData = {
       ...emptyForm,
-      step1: { ...SAMPLE_DEMO_FORM_DATA.step1 },
+      step1: { ...SAMPLE_DEMO_FORM_DATA.step1, isEmailVerified: true, isPhoneVerified: true },
     };
     const nav3 = simulateGoToStep(partialForm, 1, 6);
     assert.equal(nav3.finalStep, 2, "Must advance past Step 1 but stop at Step 2");
@@ -160,9 +160,13 @@ async function runWizardNavigationTests() {
     const controller = createSubmissionController(mockSubmit);
 
     // Trigger two rapid concurrent submission attempts (simulating double-click)
+    const verifiedDemoForm: OnboardingFormData = {
+      ...SAMPLE_DEMO_FORM_DATA,
+      step1: { ...SAMPLE_DEMO_FORM_DATA.step1, isEmailVerified: true, isPhoneVerified: true },
+    };
     const [result1, result2] = await Promise.all([
-      controller.submit(SAMPLE_DEMO_FORM_DATA),
-      controller.submit(SAMPLE_DEMO_FORM_DATA),
+      controller.submit(verifiedDemoForm),
+      controller.submit(verifiedDemoForm),
     ]);
 
     assert.equal(backendSubmissionCount, 1, "Backend submit function must be called exactly once");

@@ -79,8 +79,9 @@ Create Merchant Onboarding Application
 | 3 | `/api/v1/auth/onboarding/mobile-otp/send` | POST | Public |
 | 4 | `/api/v1/auth/onboarding/mobile-otp/verify` | POST | Public |
 | 5 | `/api/v1/auth/onboarding/token` | POST | Public |
+| 6 | `/api/v1/onboarding/applications` | POST | Required |
 
-All five endpoints use JSON request and response bodies.
+All six endpoints use JSON request and response bodies.
 
 # 3. Email OTP Send API
 
@@ -628,6 +629,59 @@ Completed functionality:
 **Next development activity:** Test the merchant onboarding application creation API using the issued JWT, then integrate the complete Step 1 flow with the frontend.
 
 ---
+
+# 16. Application Creation API (Backend-Confirmed)
+
+## Endpoint
+
+**POST** `/api/v1/onboarding/applications`
+
+## Authentication
+
+Required header:
+
+```http
+Authorization: Bearer <ONBOARDING_ACCESS_JWT>
+Content-Type: application/json
+```
+
+The backend also accepts an optional `Idempotency-Key` header for duplicate-request protection.
+
+## Request DTO
+
+```json
+{
+  "email": "merchant@example.com",
+  "mobileNumber": "6299349073"
+}
+```
+
+Only `email` and `mobileNumber` are accepted by the application creation DTO. Password and agreement fields are not accepted by this endpoint.
+
+## Response DTO
+
+```json
+{
+  "data": {
+    "onboardingReference": "RTTMT-ONB-<PUBLIC_REFERENCE>",
+    "status": "DRAFT",
+    "currentStage": 2,
+    "currentStep": 2,
+    "email": "merchant@example.com",
+    "mobile": "916299349073",
+    "emailVerifiedAt": "<TIMESTAMP>",
+    "mobileVerifiedAt": "<TIMESTAMP>",
+    "createdAt": "<TIMESTAMP>",
+    "businessProfileStep": 2
+  },
+  "message": "Operation completed successfully",
+  "success": true,
+  "timestamp": "<TIMESTAMP>",
+  "traceId": "<TRACE_ID>"
+}
+```
+
+The backend creates or returns the application owned by the authenticated merchant, generates `onboardingReference`, marks Step 1 complete, and makes Step 2 the current step. Password and merchant agreement persistence is a backend contract gap and is not invented by the frontend.
 
 **Document:** RTTMT Merchant Onboarding – Step 1 Account Verification API  
 **Version:** 1.0  

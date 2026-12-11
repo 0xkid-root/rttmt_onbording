@@ -12,6 +12,9 @@ import {
   clearDraftFromStorage,
   submitApplication,
 } from "../services/storageService";
+import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
+import { getApiErrorMessage } from "@/api/axiosInstance";
+import { store } from "@/store";
 
 export interface WizardHookReturn {
   currentStep: number;
@@ -26,7 +29,7 @@ export interface WizardHookReturn {
     data: Partial<OnboardingFormData[K]>
   ) => void;
   goToStep: (step: number) => void;
-  nextStep: () => boolean;
+  nextStep: () => boolean | Promise<boolean>;
   prevStep: () => void;
   saveDraft: () => void;
   loadDemoData: () => void;
@@ -44,6 +47,10 @@ export function useOnboardingWizard(): WizardHookReturn {
   const isSubmittingRef = useRef<boolean>(false);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
+  const step1SubmissionRef = useRef(false);
+
+  const issueOnboardingToken = useIssueOnboardingToken();
+  const createOnboardingApplication = useCreateOnboardingApplication();
 
   // Initialize draft from localStorage if present
   useEffect(() => {
@@ -161,7 +168,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
   // Navigate to specific step with sequential validation of intermediate steps
   const goToStep = useCallback(
-    (step: number) => {
+    async (step: number) => {
       if (step < 1 || step > 9) return;
 
       // Allow navigating backward freely
@@ -195,9 +202,48 @@ export function useOnboardingWizard(): WizardHookReturn {
   );
 
   // Next step
-  const nextStep = useCallback(() => {
-    if (!validateCurrentStep()) {
-      return false;
+  const nextStep = useCallback(async () => {
+    if (!validateCurrentStep()) return false;
+
+    if (currentStep === 1) {
+      if (step1SubmissionRef.current) return false;
+      step1SubmissionRef.current = true;
+      setIsSubmitting(true);
+
+      try {
+        let auth = store.getState().auth;
+        if (!auth.accessToken) {
+          await issueOnboardingToken.mutateAsync();
+          auth = store.getState().auth;
+        }
+
+        if (!auth.accessToken) {
+          throw new Error("The onboarding token is missing or expired.");
+        }
+
+        const application = await createOnboardingApplication.mutateAsync({
+          email: formData.step1.email,
+          mobileNumber: formData.step1.phone,
+        });
+
+        toast.success("Account verification completed", {
+          description: `Application ${application.onboardingReference} is ready for Step 2.`,
+        });
+
+        setCurrentStep(application.currentStep);
+        setStepErrors({});
+        saveDraftToStorage(formData, application.currentStep);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (error) {
+        toast.error("Unable to complete Account Verification", {
+          description: getApiErrorMessage(error),
+        });
+        return false;
+      } finally {
+        step1SubmissionRef.current = false;
+        setIsSubmitting(false);
+      }
     }
 
     if (currentStep < 9) {
@@ -210,7 +256,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, validateCurrentStep]);
+  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication]);
 
   // Previous step
   const prevStep = useCallback(() => {
