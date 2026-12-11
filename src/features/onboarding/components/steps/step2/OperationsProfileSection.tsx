@@ -11,19 +11,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MONTHLY_VOLUME_TIERS } from "../../../mocks/options";
 import { Step2BusinessProfileData } from "../../../types";
+import type { MonthlyTransactionVolume } from "../../../business-profile/types";
 
 interface OperationsProfileSectionProps {
   data: Step2BusinessProfileData;
   onUpdate: (updates: Partial<Step2BusinessProfileData>) => void;
   stepErrors: Record<string, string>;
+  volumes: MonthlyTransactionVolume[];
+  volumesLoading: boolean;
+  volumesError?: string;
 }
 
 export function OperationsProfileSection({
   data,
   onUpdate,
   stepErrors,
+  volumes,
+  volumesLoading,
+  volumesError,
 }: OperationsProfileSectionProps) {
   return (
     <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
@@ -41,6 +47,7 @@ export function OperationsProfileSection({
           <Select
             value={data.expectedMonthlyVolume}
             onValueChange={(val) => onUpdate({ expectedMonthlyVolume: val || "" })}
+            disabled={volumesLoading}
           >
             <SelectTrigger
               id="expectedMonthlyVolume"
@@ -55,13 +62,22 @@ export function OperationsProfileSection({
               <SelectValue placeholder="Select anticipated monthly tier" />
             </SelectTrigger>
             <SelectContent>
-              {MONTHLY_VOLUME_TIERS.map((tier) => (
-                <SelectItem key={tier.value} value={tier.value}>
+              {volumes.map((tier) => (
+                <SelectItem key={tier.code} value={tier.code}>
                   {tier.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {volumesLoading && (
+            <p className="text-xs text-muted-foreground">Loading monthly transaction volumes...</p>
+          )}
+          {volumesError && (
+            <p className="text-xs font-medium text-destructive" role="alert">{volumesError}</p>
+          )}
+          {!volumesLoading && !volumesError && volumes.length === 0 && (
+            <p className="text-xs text-muted-foreground">No monthly transaction volumes available.</p>
+          )}
           {stepErrors["expectedMonthlyVolume"] && (
             <p
               id="expectedMonthlyVolume-error"
@@ -83,8 +99,8 @@ export function OperationsProfileSection({
             <Input
               id="averageTransactionValue"
               type="number"
-              min={1}
-              step={1}
+              min={0.01}
+              step={0.01}
               value={data.averageTransactionValue}
               onChange={(e) =>
                 onUpdate({

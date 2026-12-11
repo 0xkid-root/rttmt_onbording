@@ -13,8 +13,12 @@ import {
   submitApplication,
 } from "../services/storageService";
 import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
+import { useSaveBusinessProfile } from "../business-profile/hooks/useBusinessProfile";
+import { validateAndNormalizeWebUrl } from "../utils/formatters";
 import { getApiErrorMessage } from "@/api/axiosInstance";
 import { store } from "@/store";
+import { useAppDispatch } from "@/store/hooks";
+import { setApplicationProgress } from "@/store/slices/onboardingSlice";
 
 export interface WizardHookReturn {
   currentStep: number;
@@ -48,9 +52,12 @@ export function useOnboardingWizard(): WizardHookReturn {
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const step1SubmissionRef = useRef(false);
+  const step2SubmissionRef = useRef(false);
+  const dispatch = useAppDispatch();
 
   const issueOnboardingToken = useIssueOnboardingToken();
   const createOnboardingApplication = useCreateOnboardingApplication();
+  const saveBusinessProfile = useSaveBusinessProfile();
 
   // Initialize draft from localStorage if present
   useEffect(() => {
@@ -246,6 +253,67 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
 
+    if (currentStep === 2) {
+      if (step2SubmissionRef.current || saveBusinessProfile.isPending) return false;
+      step2SubmissionRef.current = true;
+      setIsSubmitting(true);
+
+      try {
+        const averageTransactionValue =
+          typeof formData.step2.averageTransactionValue === "string"
+            ? Number(formData.step2.averageTransactionValue)
+            : formData.step2.averageTransactionValue;
+        const website = validateAndNormalizeWebUrl(formData.step2.websiteUrl);
+        const mobileAppUrl = formData.step2.mobileAppUrl?.trim() || "";
+        const mobileApp = mobileAppUrl
+          ? validateAndNormalizeWebUrl(mobileAppUrl)
+          : null;
+
+        if (!website.isValid) {
+          throw new Error("Enter a valid business website URL.");
+        }
+        if (mobileApp && !mobileApp.isValid) {
+          throw new Error("Enter a valid mobile app URL.");
+        }
+
+        await saveBusinessProfile.mutateAsync({
+          brandName: formData.step2.brandName.trim(),
+          businessCategory: formData.step2.businessCategory,
+          subCategory: formData.step2.subCategory,
+          websiteUrl: website.normalizedUrl,
+          mobileAppUrl: mobileApp?.normalizedUrl || null,
+          businessDescription: (formData.step2.businessDescription ?? "").trim(),
+          expectedMonthlyVolume: formData.step2.expectedMonthlyVolume,
+          averageTransactionValue,
+        });
+
+        dispatch(setApplicationProgress({ currentStage: 2, currentStep: 3 }));
+        setCurrentStep(3);
+        setStepErrors({});
+        saveDraftToStorage({
+          ...formData,
+          step2: {
+            ...formData.step2,
+            websiteUrl: website.normalizedUrl,
+            mobileAppUrl: mobileApp?.normalizedUrl || "",
+            averageTransactionValue,
+          },
+        }, 3);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message === "Enter a valid business website URL." || error.message === "Enter a valid mobile app URL.") {
+          toast.error("Unable to save Business Profile", {
+            description: getApiErrorMessage(error),
+          });
+        }
+        return false;
+      } finally {
+        step2SubmissionRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
     if (currentStep < 9) {
       const next = currentStep + 1;
       setCurrentStep(next);
@@ -256,7 +324,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication]);
+  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, dispatch]);
 
   // Previous step
   const prevStep = useCallback(() => {

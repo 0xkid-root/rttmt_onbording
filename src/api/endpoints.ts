@@ -5,4 +5,10 @@ export const API_ENDPOINTS = {
   onboardingMobileOtpVerify: "/api/v1/auth/onboarding/mobile-otp/verify",
   onboardingToken: "/api/v1/auth/onboarding/token",
   onboardingApplications: "/api/v1/onboarding/applications",
+  businessCategories: "/api/v1/master-data/business-categories",
+  businessCategorySubcategories: (categoryCode: string) =>
+    `/api/v1/master-data/business-categories/${encodeURIComponent(categoryCode)}/subcategories`,
+  monthlyTransactionVolumes: "/api/v1/master-data/monthly-transaction-volumes",
+  businessProfile: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/business-profile`,
 } as const;

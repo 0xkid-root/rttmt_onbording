@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BUSINESS_CATEGORIES } from "../mocks/options";
+import { businessProfileSchema } from "../business-profile/schemas/businessProfileSchema";
 import { areRequiredKybDocsUploaded } from "../config/kybDocuments";
 import {
   validateAndNormalizeWebUrl,
@@ -75,60 +75,7 @@ export const step1AccountSchema = z
   });
 
 // Step 2: Business Profile Schema
-export const step2BusinessProfileSchema = z
-  .object({
-    brandName: z
-      .string()
-      .trim()
-      .min(2, "Brand or operating name must be at least 2 characters")
-      .max(100, "Brand name cannot exceed 100 characters"),
-    businessCategory: z.string().min(1, "Please select a business category"),
-    subCategory: z.string().min(1, "Please select an industry subcategory"),
-    websiteUrl: z
-      .string()
-      .trim()
-      .min(1, "Business website URL is required")
-      .refine((val) => validateAndNormalizeWebUrl(val).isValid, {
-        message: "Enter a valid website URL (e.g., https://example.com)",
-      }),
-    mobileAppUrl: z
-      .string()
-      .trim()
-      .optional()
-      .or(z.literal(""))
-      .refine((val) => !val || validateAndNormalizeWebUrl(val).isValid, {
-        message: "Please enter a valid app store link (HTTP/HTTPS) or leave empty",
-      }),
-    businessDescription: z
-      .string()
-      .trim()
-      .min(20, "Please provide at least 20 characters describing your goods or services")
-      .max(1000, "Description cannot exceed 1000 characters"),
-    expectedMonthlyVolume: z
-      .string()
-      .min(1, "Please select your expected monthly volume tier"),
-    averageTransactionValue: z
-      .union([z.string(), z.number()])
-      .refine((val) => val !== "" && val !== undefined && val !== null, {
-        message: "Average transaction value is required",
-      })
-      .transform((val) => (typeof val === "string" ? parseFloat(val) : val))
-      .refine((val) => !isNaN(val) && Number.isFinite(val) && val >= 1, {
-        message: "Average transaction value must be at least ₹1",
-      }),
-  })
-  .refine(
-    (data) => {
-      if (!data.businessCategory || !data.subCategory) return true;
-      const foundCategory = BUSINESS_CATEGORIES.find((c) => c.category === data.businessCategory);
-      if (!foundCategory) return false;
-      return foundCategory.subcategories.includes(data.subCategory);
-    },
-    {
-      message: "Selected subcategory does not belong to the chosen business category",
-      path: ["subCategory"],
-    }
-  );
+export const step2BusinessProfileSchema = businessProfileSchema;
 
 // Step 3: Company Details Schema
 export const step3CompanyDetailsSchema = z

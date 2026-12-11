@@ -155,6 +155,18 @@ export function loadDraftFromStorage(): {
         password: "",
         confirmPassword: "",
       },
+      step2: {
+        ...DEFAULT_ONBOARDING_FORM_DATA.step2,
+        ...(parsed.formData.step2 || {}),
+        brandName: parsed.formData.step2?.brandName ?? "",
+        businessCategory: parsed.formData.step2?.businessCategory ?? "",
+        subCategory: parsed.formData.step2?.subCategory ?? "",
+        websiteUrl: parsed.formData.step2?.websiteUrl ?? "",
+        mobileAppUrl: parsed.formData.step2?.mobileAppUrl ?? "",
+        businessDescription: parsed.formData.step2?.businessDescription ?? "",
+        expectedMonthlyVolume: parsed.formData.step2?.expectedMonthlyVolume ?? "",
+        averageTransactionValue: parsed.formData.step2?.averageTransactionValue ?? "",
+      },
       step8: migratedStep8,
     };
 

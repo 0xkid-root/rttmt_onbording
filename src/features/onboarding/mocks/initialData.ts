@@ -137,7 +137,7 @@ export const SAMPLE_DEMO_FORM_DATA: OnboardingFormData = {
   },
   step2: {
     brandName: "RTTMT Pay",
-    businessCategory: "Financial Services & FinTech",
+    businessCategory: "FINANCIAL_SERVICES_FINTECH",
     subCategory: "Payment Intermediaries & Gateways",
     websiteUrl: "https://rttmt.com",
     mobileAppUrl: "https://play.google.com/store/apps/details?id=com.rttmt",

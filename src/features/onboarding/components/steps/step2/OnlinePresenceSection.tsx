@@ -102,7 +102,7 @@ export function OnlinePresenceSection({
           id="businessDescription"
           rows={3}
           maxLength={1000}
-          value={data.businessDescription}
+          value={data.businessDescription ?? ""}
           onChange={(e) =>
             onUpdate({ businessDescription: e.target.value.slice(0, 1000) })
           }
@@ -119,7 +119,7 @@ export function OnlinePresenceSection({
           className="flex justify-between text-[11px] text-muted-foreground"
           aria-live="polite"
         >
-          <span>{data.businessDescription.length} / 1000</span>
+          <span>{(data.businessDescription ?? "").length} / 1000</span>
         </div>
         {stepErrors["businessDescription"] && (
           <p
