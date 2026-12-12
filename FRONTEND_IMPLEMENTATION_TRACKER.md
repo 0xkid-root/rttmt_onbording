@@ -50,6 +50,8 @@
 | `/api/v1/onboarding/{onboardingReference}/company-details/verify-cin` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/onboarding/{onboardingReference}/company-details/verify-gstin` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/onboarding/{onboardingReference}/company-details` | PUT | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/business-address` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/business-address` | PUT | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 
 Frontend live testing remains pending a complete browser flow and real OTP/provider delivery. Backend health endpoint returned HTTP 200 locally.
 
@@ -60,7 +62,7 @@ Frontend live testing remains pending a complete browser flow and real OTP/provi
 | 1. Account Verification | IMPLEMENTED | IMPLEMENTED | YES (5 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser OTP and token issuance; application creation contract |
 | 2. Business Profile | IMPLEMENTED | IMPLEMENTED | YES (5 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser/API flow and local backend response verification |
 | 3. Company Details | IMPLEMENTED | IMPLEMENTED | YES (4 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser/API flow and provider verification |
-| 4. Business Address | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Backend contract |
+| 4. Business Address | IMPLEMENTED | IMPLEMENTED | YES (2 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser/API and separate operating-address flow |
 | 5. KYC / Authorized Signatory | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Live provider and backend contracts |
 | 6. KYB / UBO | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Live provider and backend contracts |
 | 7. Settlement Bank | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Live provider and backend contracts |

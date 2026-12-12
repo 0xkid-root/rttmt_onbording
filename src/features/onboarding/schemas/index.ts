@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { businessProfileSchema } from "../business-profile/schemas/businessProfileSchema";
 import { areRequiredKybDocsUploaded } from "../config/kybDocuments";
+import { INDIAN_STATES } from "../mocks/options";
 import {
   validateAndNormalizeWebUrl,
   isOfficialCompanyEmail,
@@ -205,18 +206,18 @@ const addressObjectSchema = z.object({
     .string()
     .trim()
     .min(1, "Address Line 1 is required")
-    .min(5, "Address Line 1 must be at least 5 characters"),
-  line2: z.string().trim().optional(),
-  landmark: z.string().trim().optional(),
+    .max(255, "Address Line 1 cannot exceed 255 characters"),
+  line2: z.string().trim().max(255, "Address Line 2 cannot exceed 255 characters").optional(),
+  landmark: z.string().trim().max(255, "Landmark cannot exceed 255 characters").optional(),
   city: z
     .string()
     .trim()
     .min(1, "City is required")
-    .min(2, "City must be at least 2 characters"),
+    .max(150, "City cannot exceed 150 characters"),
   state: z
     .string()
     .trim()
-    .min(1, "Please select a state"),
+    .refine((state) => INDIAN_STATES.includes(state), "Please select a valid Indian state or union territory"),
   postalCode: z
     .string()
     .trim()

@@ -19,4 +19,6 @@ export const API_ENDPOINTS = {
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details/verify-cin`,
   verifyGstin: (onboardingReference: string) =>
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details/verify-gstin`,
+  businessAddress: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/business-address`,
 } as const;

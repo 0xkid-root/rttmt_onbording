@@ -15,6 +15,7 @@ import {
 import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
 import { useSaveBusinessProfile } from "../business-profile/hooks/useBusinessProfile";
 import { useSaveCompanyDetails } from "../company-details/hooks/useCompanyDetails";
+import { useSaveBusinessAddress } from "../business-address/hooks/useBusinessAddress";
 import { validateAndNormalizeWebUrl } from "../utils/formatters";
 import { getApiErrorMessage } from "@/api/axiosInstance";
 import { store } from "@/store";
@@ -55,12 +56,14 @@ export function useOnboardingWizard(): WizardHookReturn {
   const step1SubmissionRef = useRef(false);
   const step2SubmissionRef = useRef(false);
   const step3SubmissionRef = useRef(false);
+  const step4SubmissionRef = useRef(false);
   const dispatch = useAppDispatch();
 
   const issueOnboardingToken = useIssueOnboardingToken();
   const createOnboardingApplication = useCreateOnboardingApplication();
   const saveBusinessProfile = useSaveBusinessProfile();
   const saveCompanyDetails = useSaveCompanyDetails();
+  const saveBusinessAddress = useSaveBusinessAddress();
 
   // Initialize draft from localStorage if present
   useEffect(() => {
@@ -359,6 +362,77 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
 
+    if (currentStep === 4) {
+      if (step4SubmissionRef.current || saveBusinessAddress.isPending) return false;
+
+      step4SubmissionRef.current = true;
+      setIsSubmitting(true);
+      try {
+        const registeredAddress = {
+          line1: formData.step4.registeredAddress.line1.trim(),
+          line2: (formData.step4.registeredAddress.line2 || "").trim(),
+          landmark: (formData.step4.registeredAddress.landmark || "").trim(),
+          city: formData.step4.registeredAddress.city.trim(),
+          state: formData.step4.registeredAddress.state.trim(),
+          postalCode: formData.step4.registeredAddress.postalCode.trim(),
+        };
+        const operatingAddress = formData.step4.isOperatingAddressSame
+          ? null
+          : {
+              line1: (formData.step4.operatingAddress?.line1 || "").trim(),
+              line2: (formData.step4.operatingAddress?.line2 || "").trim(),
+              landmark: (formData.step4.operatingAddress?.landmark || "").trim(),
+              city: (formData.step4.operatingAddress?.city || "").trim(),
+              state: (formData.step4.operatingAddress?.state || "").trim(),
+              postalCode: (formData.step4.operatingAddress?.postalCode || "").trim(),
+            };
+
+        const saved = await saveBusinessAddress.mutateAsync({
+          registeredAddress,
+          operatingAddress,
+          isOperatingAddressSame: formData.step4.isOperatingAddressSame,
+        });
+
+        const responseRegistered = saved.registeredAddress || registeredAddress;
+        const responseOperating = saved.operatingAddress;
+        const updatedStep4 = {
+          registeredAddress: {
+            ...registeredAddress,
+            country: "India",
+          },
+          isOperatingAddressSame: saved.isOperatingAddressSame,
+          operatingAddress:
+            responseOperating && !saved.isOperatingAddressSame
+              ? { ...responseOperating, country: "India" }
+              : saved.isOperatingAddressSame
+                ? {
+                    ...responseRegistered,
+                    country: "India",
+                  }
+                : undefined,
+        };
+        updateStepData("step4", updatedStep4);
+
+        dispatch(setApplicationProgress({ currentStage: 4, currentStep: 5 }));
+        setCurrentStep(5);
+        setStepErrors({});
+        saveDraftToStorage({
+          ...formData,
+          step4: {
+            ...formData.step4,
+            ...updatedStep4,
+          },
+        }, 5);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        step4SubmissionRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
     if (currentStep < 9) {
       const next = currentStep + 1;
       setCurrentStep(next);
@@ -369,7 +443,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, dispatch]);
+  }, [currentStep, formData, validateCurrentStep, updateStepData, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, saveBusinessAddress, dispatch]);
 
   // Previous step
   const prevStep = useCallback(() => {

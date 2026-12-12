@@ -1,16 +1,65 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { MapPin, Building } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useOnboarding } from "../../hooks/OnboardingContext";
-import { AddressDetails } from "../../types";
+import { AddressDetails, Step4BusinessAddressData } from "../../types";
 import { AddressFormFields } from "./step4/AddressFormFields";
+import { useSavedBusinessAddress } from "../../business-address/hooks/useBusinessAddress";
+import { getApiErrorMessage } from "@/api/axiosInstance";
+import { useAppSelector } from "@/store/hooks";
 
 export function Step4BusinessAddress() {
   const { formData, updateStepData, stepErrors } = useOnboarding();
   const data = formData.step4;
+  const savedAddress = useSavedBusinessAddress();
+  const hydratedRef = useRef(false);
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+
+  useEffect(() => {
+    if (!savedAddress.data || hydratedRef.current) return;
+    hydratedRef.current = true;
+    const registered = savedAddress.data.registeredAddress;
+    const operating = savedAddress.data.operatingAddress;
+    const emptyAddress: AddressDetails = {
+      line1: "",
+      line2: "",
+      landmark: "",
+      city: "",
+      state: "",
+      postalCode: "",
+      country: "India",
+    };
+    const updates: Partial<Step4BusinessAddressData> = {
+      registeredAddress: registered
+        ? {
+            line1: registered.line1 || "",
+            line2: registered.line2 || "",
+            landmark: registered.landmark || "",
+            city: registered.city || "",
+            state: registered.state || "",
+            postalCode: registered.postalCode || "",
+            country: "India",
+          }
+        : emptyAddress,
+      isOperatingAddressSame: savedAddress.data.isOperatingAddressSame,
+      operatingAddress: operating
+        ? {
+            line1: operating.line1 || "",
+            line2: operating.line2 || "",
+            landmark: operating.landmark || "",
+            city: operating.city || "",
+            state: operating.state || "",
+            postalCode: operating.postalCode || "",
+            country: "India",
+          }
+        : emptyAddress,
+    };
+    updateStepData("step4", updates);
+  }, [savedAddress.data, updateStepData]);
 
   const handleRegisteredAddressChange = (field: keyof AddressDetails, value: string) => {
     updateStepData("step4", {
@@ -84,6 +133,19 @@ export function Step4BusinessAddress() {
         <p className="mt-1 text-sm text-muted-foreground">
           Provide your official registered legal office address and operational fulfillment centers.
         </p>
+        {savedAddress.isLoading && (
+          <p className="mt-1 text-xs text-muted-foreground">Loading saved business address...</p>
+        )}
+        {savedAddress.isError && (
+          <p className="mt-1 text-xs font-medium text-destructive" role="alert">
+            {getApiErrorMessage(savedAddress.error)}
+          </p>
+        )}
+        {(!accessToken || !onboardingReference) && (
+          <p className="mt-1 text-xs font-medium text-destructive" role="alert">
+            Step 1 authentication or onboarding reference is missing. Please retry Account Verification.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-6">
