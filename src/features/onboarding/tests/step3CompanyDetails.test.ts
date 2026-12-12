@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { InternalAxiosRequestConfig, AxiosResponse } from "axios";
 import { axiosInstance } from "@/api/axiosInstance";
+import { DEFAULT_ONBOARDING_FORM_DATA } from "../mocks/initialData";
 import {
   getCompanyDetails,
   saveCompanyDetails,
@@ -11,6 +12,12 @@ import {
 const originalAdapter = axiosInstance.defaults.adapter;
 
 async function runTests() {
+  assert.equal(DEFAULT_ONBOARDING_FORM_DATA.step3.registrationNumber, "", "New onboarding CIN/LLPIN must start empty");
+  assert.equal(DEFAULT_ONBOARDING_FORM_DATA.step3.legalEntityName, "", "New onboarding legal name must start empty");
+  assert.equal(DEFAULT_ONBOARDING_FORM_DATA.step3.incorporationDate, "", "New onboarding incorporation date must start empty");
+  assert.equal(DEFAULT_ONBOARDING_FORM_DATA.step3.panNumber, "", "New onboarding Company PAN must start empty");
+  assert.equal(DEFAULT_ONBOARDING_FORM_DATA.step3.gstin, "", "New onboarding GSTIN must start empty");
+
   try {
     axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
       if (config.url?.endsWith("/company-details")) {

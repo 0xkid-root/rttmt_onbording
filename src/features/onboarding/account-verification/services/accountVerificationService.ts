@@ -14,6 +14,8 @@ async function post<T>(endpoint: string, payload: object): Promise<T> {
   return response.data.data;
 }
 
+let logoutPromise: Promise<void> | null = null;
+
 export function sendEmailOtp(email: string) {
   return post<OtpSendResponse>(API_ENDPOINTS.onboardingEmailOtpSend, { email });
 }
@@ -64,4 +66,25 @@ export function createOnboardingApplication(
       },
     })
     .then((response) => response.data.data);
+}
+
+/**
+ * Revokes the current refresh session and clears the HttpOnly cookie.
+ * The browser sends the cookie; no access token or request body is required.
+ * Concurrent calls share one request so the session is revoked only once.
+ */
+export function logoutOnboardingSession(): Promise<void> {
+  if (logoutPromise) return logoutPromise;
+
+  logoutPromise = axiosInstance
+    .post<ApiResponse<null>>(API_ENDPOINTS.onboardingLogout, undefined, {
+      skipAuthRefresh: true,
+      withCredentials: true,
+    })
+    .then(() => undefined)
+    .finally(() => {
+      logoutPromise = null;
+    });
+
+  return logoutPromise;
 }

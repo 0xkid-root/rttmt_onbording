@@ -4,6 +4,8 @@ export const API_ENDPOINTS = {
   onboardingMobileOtpSend: "/api/v1/auth/onboarding/mobile-otp/send",
   onboardingMobileOtpVerify: "/api/v1/auth/onboarding/mobile-otp/verify",
   onboardingToken: "/api/v1/auth/onboarding/token",
+  onboardingRefresh: "/api/v1/auth/onboarding/refresh",
+  onboardingLogout: "/api/v1/auth/onboarding/logout",
   onboardingApplications: "/api/v1/onboarding/applications",
   businessCategories: "/api/v1/master-data/business-categories",
   businessCategorySubcategories: (categoryCode: string) =>

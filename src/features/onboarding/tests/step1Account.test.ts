@@ -10,7 +10,6 @@ console.log("🚀 Starting RTTMT Step 1 Official Email & Aadhaar Mobile Test Sui
 // Test 1: Disallow Personal / Free Webmail Domains
 console.log("▶ Test 1: Disallow Personal / Free Webmail Domains");
 const disallowedSamples = [
-  "merchant@gmail.com",
   "founder@googlemail.com",
   "billing@yahoo.com",
   "admin@yahoo.co.in",

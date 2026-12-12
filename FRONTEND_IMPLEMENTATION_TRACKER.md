@@ -20,7 +20,7 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| Axios setup | IMPLEMENTED | Central instance, base URL env, bearer token support, JSON headers, centralized error helper |
+| Axios setup | IMPLEMENTED | Central instance, base URL env, bearer token support, JSON headers, credentialed token/refresh/logout requests, single-flight 401 refresh with one retry, centralized error helper |
 | TanStack Query provider | IMPLEMENTED | Root provider with retries disabled for mutations |
 | Redux store | IMPLEMENTED | Root store with auth, verification, onboarding, and UI slices |
 | Redux slices | IMPLEMENTED | Memory-only verification credentials and auth token |
@@ -38,6 +38,8 @@
 | `/api/v1/auth/onboarding/mobile-otp/send` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/auth/onboarding/mobile-otp/verify` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/auth/onboarding/token` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/auth/onboarding/refresh` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/auth/onboarding/logout` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/onboarding/applications` | POST | YES | BACKEND TESTED | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/master-data/business-categories` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/master-data/business-categories/{categoryCode}/subcategories` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
@@ -117,3 +119,5 @@ Frontend live testing remains pending a complete browser flow and real OTP/provi
 - 2026-12-11: Typecheck and lint passed; Step 2, Step 6, Step 7, Step 8, status, wizard, and document test suites passed.
 - 2026-12-11: Full `npm test` remains blocked in the existing Step 1 personal-email assertion. Step 1 was not modified.
 - 2026-12-11: Production build passed on retry and emitted a known-security-vulnerability upgrade reminder for Next.js 16.4.2.
+- 2026-12-12: Added HttpOnly refresh-cookie session flow: single-flight 401 refresh with one retry, app-start session restoration, and logout with local auth cleanup. Credentialed CORS stays limited to token/refresh/logout because the backend's general API policy does not allow credentials.
+- 2026-12-12: Auth refresh test suite added. Typecheck, lint, full test suite, and production build passed (build required a retry after the Next.js security reminder).

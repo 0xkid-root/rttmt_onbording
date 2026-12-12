@@ -49,7 +49,7 @@ export function EntityClassificationSection({
   const isLlp = data.entityType === "LLP";
   const isPartnership = data.entityType === "PARTNERSHIP";
   const isSoleProp = data.entityType === "SOLE_PROPRIETORSHIP";
-  const isRegistryEligible = isCorporate || isLlp;
+  const isRegistryEligible = isCorporate;
 
   // Custom label and helper based on entity constitution
   const registrationLabel = isCorporate
@@ -69,13 +69,13 @@ export function EntityClassificationSection({
     : "Date of Incorporation / Registration";
 
   const registrationPlaceholder = isCorporate
-    ? "U72900MH2021PTC358912"
+    ? "Enter 21-character CIN"
     : isLlp
-    ? "AAJ-8491"
+    ? "Enter LLPIN"
     : isPartnership
-    ? "MH-P-2023-9182 (Optional)"
+    ? "Enter firm registration number"
     : isSoleProp
-    ? "UDYAM-MH-01-0029341 (Optional)"
+    ? "Enter registration number"
     : "Enter registration identifier";
 
   const isRequiredRegistration = isCorporate || isLlp;
@@ -404,15 +404,7 @@ export function EntityClassificationSection({
             id="legalEntityName"
             value={data.legalEntityName}
             onChange={(e) => onUpdate({ legalEntityName: e.target.value })}
-            placeholder={
-              isSoleProp
-                ? "e.g. Aditya Enterprises"
-                : isPartnership
-                ? "e.g. Acme Associates"
-                : isLlp
-                ? "e.g. Acme Logistics LLP"
-                : "e.g. Acme Technologies Private Limited"
-            }
+            placeholder="Enter legal entity name"
             className="pl-9"
             aria-invalid={Boolean(stepErrors["legalEntityName"])}
             aria-describedby={stepErrors["legalEntityName"] ? "legalEntityName-error" : undefined}

@@ -51,7 +51,7 @@ export function StatutoryTaxIdentifiersSection({
         Tax Identification Numbers (Income Tax & GST)
       </h3>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
         {/* PAN */}
         <div className="space-y-1.5">
           <Label htmlFor="panNumber">
@@ -69,13 +69,7 @@ export function StatutoryTaxIdentifiersSection({
             maxLength={10}
             value={data.panNumber}
             onChange={(e) => onUpdate({ panNumber: formatPan(e.target.value) })}
-            placeholder={
-              data.entityType === "SOLE_PROPRIETORSHIP"
-                ? "e.g. BKNPR4821E"
-                : ["LLP", "PARTNERSHIP"].includes(data.entityType)
-                ? "e.g. AAAFA9812M"
-                : "e.g. AAACA7823K"
-            }
+            placeholder="Enter Company PAN"
             className="font-mono text-sm tracking-wider uppercase"
             aria-invalid={Boolean(stepErrors["panNumber"])}
             aria-describedby={stepErrors["panNumber"] ? "panNumber-error" : undefined}
@@ -97,43 +91,43 @@ export function StatutoryTaxIdentifiersSection({
               <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
             )}
           </Label>
-          <Input
-            id="gstin"
-            maxLength={15}
-            value={data.gstin || ""}
-            onChange={(e) => {
-              const gstin = formatGstin(e.target.value);
-              onUpdate({
-                gstin,
-                gstinVerificationStatus:
-                  data.verifiedGstin && data.verifiedGstin !== gstin
-                    ? "NOT_STARTED"
-                    : data.gstinVerificationStatus,
-                verifiedGstin:
-                  data.verifiedGstin && data.verifiedGstin !== gstin
-                    ? undefined
-                    : data.verifiedGstin,
-              });
-            }}
-            disabled={Boolean(data.hasNoGstDeclaration)}
-            placeholder={
-              data.hasNoGstDeclaration
-                ? "Exemption self-declared (GSTIN not applicable)"
-                : "27AAACA7823K1Z5"
-            }
-            className="font-mono text-sm tracking-wider uppercase disabled:opacity-60 disabled:cursor-not-allowed"
-            aria-invalid={Boolean(stepErrors["gstin"])}
-            aria-describedby={stepErrors["gstin"] ? "gstin-error" : undefined}
-          />
-          {isGstinRequired && (
-            <div className="pt-1">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              id="gstin"
+              maxLength={15}
+              value={data.gstin || ""}
+              onChange={(e) => {
+                const gstin = formatGstin(e.target.value);
+                onUpdate({
+                  gstin,
+                  gstinVerificationStatus:
+                    data.verifiedGstin && data.verifiedGstin !== gstin
+                      ? "NOT_STARTED"
+                      : data.gstinVerificationStatus,
+                  verifiedGstin:
+                    data.verifiedGstin && data.verifiedGstin !== gstin
+                      ? undefined
+                      : data.verifiedGstin,
+                });
+              }}
+              disabled={Boolean(data.hasNoGstDeclaration)}
+              placeholder={
+                data.hasNoGstDeclaration
+                  ? "Exemption self-declared (GSTIN not applicable)"
+                  : "Enter GSTIN"
+              }
+              className="font-mono text-sm tracking-wider uppercase disabled:opacity-60 disabled:cursor-not-allowed flex-1"
+              aria-invalid={Boolean(stepErrors["gstin"])}
+              aria-describedby={stepErrors["gstin"] ? "gstin-error" : undefined}
+            />
+            {isGstinRequired && (
               <Button
                 type="button"
                 variant={data.gstinVerificationStatus === "VERIFIED" ? "outline" : "default"}
                 size="sm"
                 onClick={handleVerifyGstin}
                 disabled={verifyGstin.isPending || !(data.gstin || "").trim()}
-                className="h-9 px-3"
+                className="h-10 px-4 shrink-0"
               >
                 {verifyGstin.isPending ? (
                   <>
@@ -153,8 +147,8 @@ export function StatutoryTaxIdentifiersSection({
                   </>
                 )}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
           {stepErrors["gstin"] && (
             <p id="gstin-error" role="alert" className="text-xs font-medium text-destructive">
               {stepErrors["gstin"]}

@@ -1,16 +1,37 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Activity, Save, FileClock } from "lucide-react";
+import { Activity, Save, FileClock, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { useAppSelector } from "@/store/hooks";
 import { useOptionalOnboarding } from "../hooks/OnboardingContext";
+import { useLogoutOnboardingSession } from "../account-verification/hooks/useOnboardingSession";
 import { ONBOARDING_STEPS } from "../mocks/options";
+
+function subscribeToMount() {
+  return () => {};
+}
+
+function getMountedSnapshot() {
+  return true;
+}
+
+function getServerMountedSnapshot() {
+  return false;
+}
 
 export function OnboardingHeader() {
   const onboarding = useOptionalOnboarding();
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
+  const { logout, isLoggingOut } = useLogoutOnboardingSession();
+  const hasMounted = useSyncExternalStore(
+    subscribeToMount,
+    getMountedSnapshot,
+    getServerMountedSnapshot
+  );
   const currentStep = onboarding?.currentStep;
   const totalSteps = onboarding?.totalSteps || 9;
   const currentConfig = currentStep ? ONBOARDING_STEPS[currentStep - 1] : null;
@@ -71,6 +92,20 @@ export function OnboardingHeader() {
               <span className="xs:hidden">Status</span>
             </Button>
           </Link>
+
+          {hasMounted && isAuthenticated && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              disabled={isLoggingOut}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="mr-1.5 size-3.5" />
+              <span className="hidden sm:inline">{isLoggingOut ? "Signing out…" : "Sign out"}</span>
+            </Button>
+          )}
 
           <ThemeToggle />
         </div>

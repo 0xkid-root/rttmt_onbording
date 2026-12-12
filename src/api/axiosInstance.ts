@@ -1,4 +1,6 @@
 import axios, { AxiosError } from "axios";
+import { API_ENDPOINTS } from "@/api/endpoints";
+import type { OnboardingTokenResponse } from "@/features/onboarding/account-verification/types";
 
 export interface ApiResponse<T> {
   data: T;
@@ -14,26 +16,165 @@ export interface ApiErrorBody {
   traceId?: string;
 }
 
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    /** Prevents the response interceptor from attempting a token refresh. */
+    skipAuthRefresh?: boolean;
+    /** Internal marker set after a request was retried once with a fresh token. */
+    _retry?: boolean;
+  }
+}
+
+interface AuthHandlers {
+  onTokenRefreshed: (session: OnboardingTokenResponse) => void;
+  onRefreshFailed: () => void;
+}
+
+/**
+ * Public endpoints that must never trigger the automatic refresh flow.
+ * A 401 from any of these is a real authentication/verification failure.
+ */
+const REFRESH_EXEMPT_ENDPOINTS = new Set<string>([
+  API_ENDPOINTS.onboardingEmailOtpSend,
+  API_ENDPOINTS.onboardingEmailOtpVerify,
+  API_ENDPOINTS.onboardingMobileOtpSend,
+  API_ENDPOINTS.onboardingMobileOtpVerify,
+  API_ENDPOINTS.onboardingToken,
+  API_ENDPOINTS.onboardingRefresh,
+  API_ENDPOINTS.onboardingLogout,
+]);
+
+/**
+ * Endpoints that must exchange the HttpOnly refresh cookie with the backend.
+ * The backend exposes a dedicated CORS policy with credentials enabled only
+ * for these routes; the general API policy does not allow credentialed
+ * requests, so cookies stay disabled everywhere else.
+ */
+const CREDENTIALED_ENDPOINTS = new Set<string>([
+  API_ENDPOINTS.onboardingToken,
+  API_ENDPOINTS.onboardingRefresh,
+  API_ENDPOINTS.onboardingLogout,
+]);
+
 let accessToken: string | null = null;
+let authHandlers: AuthHandlers | null = null;
+let refreshPromise: Promise<OnboardingTokenResponse> | null = null;
+let restorePromise: Promise<boolean> | null = null;
+let sessionRestored = false;
+let restoreResult = false;
 
 export function setApiAccessToken(token: string | null) {
   accessToken = token;
 }
 
+export function getApiAccessToken(): string | null {
+  return accessToken;
+}
+
+export function configureAuthHandlers(handlers: AuthHandlers | null) {
+  authHandlers = handlers;
+}
+
+function matchesEndpoint(url: string | undefined, endpoints: Set<string>): boolean {
+  if (!url) return false;
+  return Array.from(endpoints).some((endpoint) => url.includes(endpoint));
+}
+
+export function isRefreshExemptEndpoint(url: string | undefined): boolean {
+  return !url || matchesEndpoint(url, REFRESH_EXEMPT_ENDPOINTS);
+}
+
 export const axiosInstance = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080",
+  // Cookie flows need credentialed requests; the request interceptor keeps
+  // this scoped to endpoints whose backend CORS policy allows credentials.
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 15000,
 });
 
-axiosInstance.interceptors.request.use((config) => {
-  if (accessToken) {
+axiosInstance.interceptors.request.use(async (config) => {
+  const isExempt =
+    Boolean(config.skipAuthRefresh) || isRefreshExemptEndpoint(config.url);
+
+  // On a full page load the in-memory access token is gone. Wait for the
+  // single session restoration call before sending protected requests.
+  if (!sessionRestored && !isExempt) {
+    await restoreOnboardingSession();
+  }
+
+  // Exchange cookies only with the endpoints whose CORS policy allows it.
+  config.withCredentials = matchesEndpoint(config.url, CREDENTIALED_ENDPOINTS);
+
+  // Only protected requests carry the in-memory access token.
+  if (accessToken && !isRefreshExemptEndpoint(config.url)) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 });
+
+/**
+ * Refreshes the onboarding access token using the HttpOnly refresh cookie.
+ * Concurrent callers share the same in-flight request, so the backend rotates
+ * the cookie at most once per expiration event.
+ */
+export function refreshOnboardingSession(): Promise<OnboardingTokenResponse> {
+  if (refreshPromise) return refreshPromise;
+
+  const tokenAtStart = accessToken;
+
+  refreshPromise = axiosInstance
+    .post<ApiResponse<OnboardingTokenResponse>>(
+      API_ENDPOINTS.onboardingRefresh,
+      undefined,
+      { skipAuthRefresh: true, withCredentials: true }
+    )
+    .then((response) => {
+      const session = response.data.data;
+      setApiAccessToken(session.accessToken);
+      authHandlers?.onTokenRefreshed(session);
+      return session;
+    })
+    .catch((error) => {
+      // Only clear state if no newer token replaced the expired one while the
+      // refresh request was in flight (e.g. a fresh login).
+      if (accessToken === tokenAtStart) {
+        setApiAccessToken(null);
+        authHandlers?.onRefreshFailed();
+      }
+      throw error;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+
+  return refreshPromise;
+}
+
+/**
+ * Restores the onboarding session once on application start using the
+ * HttpOnly refresh cookie. Never throws: a missing/expired cookie simply
+ * means the merchant is unauthenticated.
+ */
+export function restoreOnboardingSession(): Promise<boolean> {
+  if (sessionRestored) return Promise.resolve(restoreResult);
+  if (restorePromise) return restorePromise;
+
+  restorePromise = refreshOnboardingSession()
+    .then(() => {
+      restoreResult = true;
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      sessionRestored = true;
+      restorePromise = null;
+    });
+
+  return restorePromise;
+}
 
 export function getApiErrorMessage(error: unknown): string {
   if (error instanceof AxiosError) {
@@ -47,13 +188,38 @@ export function getApiErrorMessage(error: unknown): string {
 
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiErrorBody>) => {
+  async (error: AxiosError<ApiErrorBody>) => {
     // Surface nested backend error messages and codes
     if (error.response?.data) {
       const { message, error: errorCode } = error.response.data;
       error.message = message || error.message;
       error.code = errorCode || error.code;
     }
-    return Promise.reject(error);
+
+    const originalRequest = error.config;
+    const isUnauthorized = error.response?.status === 401;
+
+    if (
+      !isUnauthorized ||
+      !originalRequest ||
+      originalRequest.skipAuthRefresh ||
+      originalRequest._retry ||
+      isRefreshExemptEndpoint(originalRequest.url)
+    ) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+
+    try {
+      const session = await refreshOnboardingSession();
+      originalRequest.headers.Authorization = `Bearer ${session.accessToken}`;
+      // Retry the original request exactly once. A second 401 is rejected
+      // because `_retry` is now set.
+      return axiosInstance(originalRequest);
+    } catch (refreshError) {
+      // refreshOnboardingSession already cleared auth state on failure.
+      return Promise.reject(refreshError);
+    }
   }
 );
