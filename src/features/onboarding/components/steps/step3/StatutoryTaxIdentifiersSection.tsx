@@ -7,6 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatPan, formatGstin } from "../../../utils/formatters";
 import { Step3CompanyDetailsData } from "../../../types";
+import { useVerifyGstin } from "../../../company-details/hooks/useCompanyDetails";
+import { Button } from "@/components/ui/button";
+import { RefreshCw, ShieldCheck } from "lucide-react";
 
 interface StatutoryTaxIdentifiersSectionProps {
   data: Step3CompanyDetailsData;
@@ -21,6 +24,26 @@ export function StatutoryTaxIdentifiersSection({
   stepErrors,
   isGstinRequired,
 }: StatutoryTaxIdentifiersSectionProps) {
+  const verifyGstin = useVerifyGstin();
+
+  const handleVerifyGstin = async () => {
+    const gstin = (data.gstin || "").trim().toUpperCase();
+    if (!gstin) return;
+    const result = await verifyGstin.mutateAsync(gstin);
+    if (result.gstinVerificationStatus === "VERIFIED") {
+      onUpdate({
+        gstin: result.gstinVerifiedGstin || gstin,
+        gstinVerificationStatus: "VERIFIED",
+        verifiedGstin: result.gstinVerifiedGstin || gstin,
+      });
+    } else {
+      onUpdate({
+        gstinVerificationStatus: "FAILED",
+        verifiedGstin: undefined,
+      });
+    }
+  };
+
   return (
     <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
       <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
@@ -78,7 +101,20 @@ export function StatutoryTaxIdentifiersSection({
             id="gstin"
             maxLength={15}
             value={data.gstin || ""}
-            onChange={(e) => onUpdate({ gstin: formatGstin(e.target.value) })}
+            onChange={(e) => {
+              const gstin = formatGstin(e.target.value);
+              onUpdate({
+                gstin,
+                gstinVerificationStatus:
+                  data.verifiedGstin && data.verifiedGstin !== gstin
+                    ? "NOT_STARTED"
+                    : data.gstinVerificationStatus,
+                verifiedGstin:
+                  data.verifiedGstin && data.verifiedGstin !== gstin
+                    ? undefined
+                    : data.verifiedGstin,
+              });
+            }}
             disabled={Boolean(data.hasNoGstDeclaration)}
             placeholder={
               data.hasNoGstDeclaration
@@ -89,6 +125,36 @@ export function StatutoryTaxIdentifiersSection({
             aria-invalid={Boolean(stepErrors["gstin"])}
             aria-describedby={stepErrors["gstin"] ? "gstin-error" : undefined}
           />
+          {isGstinRequired && (
+            <div className="pt-1">
+              <Button
+                type="button"
+                variant={data.gstinVerificationStatus === "VERIFIED" ? "outline" : "default"}
+                size="sm"
+                onClick={handleVerifyGstin}
+                disabled={verifyGstin.isPending || !(data.gstin || "").trim()}
+                className="h-9 px-3"
+              >
+                {verifyGstin.isPending ? (
+                  <>
+                    <RefreshCw className="mr-1.5 size-3.5 animate-spin" />
+                    Verifying...
+                  </>
+                ) : data.gstinVerificationStatus === "VERIFIED" &&
+                  data.verifiedGstin === (data.gstin || "").toUpperCase() ? (
+                  <>
+                    <ShieldCheck className="mr-1.5 size-3.5 text-emerald-600" />
+                    Re-Verify GSTIN
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="mr-1.5 size-3.5" />
+                    Verify GSTIN
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
           {stepErrors["gstin"] && (
             <p id="gstin-error" role="alert" className="text-xs font-medium text-destructive">
               {stepErrors["gstin"]}

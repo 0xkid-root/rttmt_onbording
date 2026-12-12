@@ -1,14 +1,61 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useOnboarding } from "../../hooks/OnboardingContext";
 import { Step3CompanyDetailsData } from "../../types";
 import { EntityClassificationSection } from "./step3/EntityClassificationSection";
 import { StatutoryTaxIdentifiersSection } from "./step3/StatutoryTaxIdentifiersSection";
+import { useSavedCompanyDetails } from "../../company-details/hooks/useCompanyDetails";
 
 export function Step3CompanyDetails() {
   const { formData, updateStepData, stepErrors } = useOnboarding();
   const data = formData.step3;
+  const savedCompanyDetails = useSavedCompanyDetails();
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    if (!savedCompanyDetails.data || hydratedRef.current) return;
+    hydratedRef.current = true;
+    const details = savedCompanyDetails.data;
+    const updates: Partial<typeof data> = {};
+    if (details.entityType) updates.entityType = details.entityType;
+    if (details.legalEntityName) updates.legalEntityName = details.legalEntityName;
+    if (details.incorporationDate) updates.incorporationDate = details.incorporationDate;
+    if (details.cinNumber) updates.registrationNumber = details.cinNumber;
+    if (details.gstin) updates.gstin = details.gstin;
+    if (details.registryVerificationStatus) {
+      updates.isRegistryVerified = details.registryVerificationStatus === "VERIFIED";
+      updates.registryVerificationStatus = details.registryVerificationStatus;
+    }
+    if (details.companyStatus) updates.companyStatus = details.companyStatus;
+    if (details.companyRegistrationNumber) updates.companyRegistrationNumber = details.companyRegistrationNumber;
+    if (details.companyCategory) updates.companyCategory = details.companyCategory;
+    if (details.classOfCompany) updates.classOfCompany = details.classOfCompany;
+    if (details.companySubCategory) updates.companySubCategory = details.companySubCategory;
+    if (details.companyEmail) updates.companyEmail = details.companyEmail;
+    if (details.authorisedCapital) updates.authorisedCapital = details.authorisedCapital;
+    if (details.paidUpCapital) updates.paidUpCapital = details.paidUpCapital;
+    if (details.industry) updates.industry = details.industry;
+    if (details.providerEntityType) updates.providerEntityType = details.providerEntityType;
+    if ((details.directors || []).length > 0) {
+      updates.retrievedDirectors = (details.directors || []).map((director) => ({
+        din: director.dinNumber || "",
+        dinNumber: director.dinNumber || "",
+        name: director.fullName || "",
+        fullName: director.fullName || "",
+        designation: director.designation || "",
+        appointedDate: director.appointmentDate || undefined,
+        directorStatus: director.directorStatus,
+        source: director.source,
+        retrievedAt: director.retrievedAt,
+        disqualified1642: director.disqualified1642,
+        dinDeactivated: director.dinDeactivated,
+      }));
+    }
+    updates.gstinVerificationStatus = "NOT_STARTED";
+    updates.verifiedGstin = undefined;
+    updateStepData("step3", updates);
+  }, [savedCompanyDetails.data, updateStepData]);
 
   const isCorporate = ["PRIVATE_LIMITED", "PUBLIC_LIMITED"].includes(data.entityType);
   const isLlp = data.entityType === "LLP";

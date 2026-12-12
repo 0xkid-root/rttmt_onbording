@@ -76,6 +76,13 @@ export interface CompanyDirectorRecord {
   designation: string;
   appointedDate?: string;
   isSignatory?: boolean;
+  dinNumber?: string;
+  fullName?: string;
+  directorStatus?: string | null;
+  source?: string | null;
+  retrievedAt?: string | null;
+  disqualified1642?: string | null;
+  dinDeactivated?: string | null;
 }
 
 export interface Step3CompanyDetailsData {
@@ -90,6 +97,17 @@ export interface Step3CompanyDetailsData {
   registryVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
   companyStatus?: string;
   retrievedDirectors?: CompanyDirectorRecord[];
+  companyRegistrationNumber?: string;
+  companyCategory?: string;
+  classOfCompany?: string;
+  companySubCategory?: string;
+  companyEmail?: string;
+  authorisedCapital?: string;
+  paidUpCapital?: string;
+  industry?: string;
+  providerEntityType?: string;
+  gstinVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
+  verifiedGstin?: string;
 }
 
 // Step 4: Business Address

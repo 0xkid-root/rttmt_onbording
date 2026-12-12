@@ -28,13 +28,18 @@ export function useBusinessCategories() {
   return query;
 }
 
-export function useBusinessSubcategories(categoryCode: string) {
+export function useBusinessSubcategories(categoryCode: string | null | undefined, validCategoryCodes: string[] = []) {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const dispatch = useAppDispatch();
+  const normalizedCategoryCode =
+    typeof categoryCode === "string" ? categoryCode.trim() : "";
+  const isValidCategoryCode =
+    validCategoryCodes.length > 0 &&
+    validCategoryCodes.includes(normalizedCategoryCode);
   const query = useQuery({
-    queryKey: ["business-profile", "master-data", "subcategories", categoryCode],
-    queryFn: () => service.getBusinessSubcategories(categoryCode),
-    enabled: Boolean(accessToken) && Boolean(categoryCode),
+    queryKey: ["business-profile", "master-data", "subcategories", isValidCategoryCode ? normalizedCategoryCode : ""],
+    queryFn: () => service.getBusinessSubcategories(normalizedCategoryCode),
+    enabled: Boolean(accessToken) && isValidCategoryCode,
   });
 
   useEffect(() => {

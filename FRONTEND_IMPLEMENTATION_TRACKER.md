@@ -44,6 +44,10 @@
 | `/api/v1/master-data/monthly-transaction-volumes` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/onboarding/{onboardingReference}/business-profile` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 | `/api/v1/onboarding/{onboardingReference}/business-profile` | PUT | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/company-details` | GET | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/company-details/verify-cin` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/company-details/verify-gstin` | POST | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
+| `/api/v1/onboarding/{onboardingReference}/company-details` | PUT | YES | YES | IMPLEMENTED | PENDING | IN PROGRESS |
 
 Frontend live testing remains pending a complete browser flow and real OTP/provider delivery. Backend health endpoint returned HTTP 200 locally.
 
@@ -53,7 +57,7 @@ Frontend live testing remains pending a complete browser flow and real OTP/provi
 |---|---|---|---|---|---|---|---|
 | 1. Account Verification | IMPLEMENTED | IMPLEMENTED | YES (5 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser OTP and token issuance; application creation contract |
 | 2. Business Profile | IMPLEMENTED | IMPLEMENTED | YES (5 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser/API flow and local backend response verification |
-| 3. Company Details | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Backend contract |
+| 3. Company Details | IMPLEMENTED | IMPLEMENTED | YES (4 APIs) | IMPLEMENTED | IMPLEMENTED | PENDING | Live browser/API flow and provider verification |
 | 4. Business Address | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Backend contract |
 | 5. KYC / Authorized Signatory | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Live provider and backend contracts |
 | 6. KYB / UBO | IMPLEMENTED | NOT STARTED | UNKNOWN | NOT STARTED | IMPLEMENTED | PENDING | Live provider and backend contracts |
@@ -75,6 +79,7 @@ Frontend live testing remains pending a complete browser flow and real OTP/provi
 | Step 2 GET 404 handling | HTTP 404 remains an API error; successful `completed: false` profiles are treated as valid empty profiles | CORRECTED |
 | Step 2 nullable business description | API null values are mapped to empty strings; the textarea value and character counter are null-safe | CORRECTED |
 | Step 2 category code selection | Category dropdown stores API `code`, while subcategory requests and saved profile values use resolved category codes | CORRECTED |
+| Step 2 premature subcategory request | Subcategory query is gated on a live category code and does not execute while category data or the saved profile is initializing | CORRECTED |
 | Step 7 bank verification | Explicit demo/penny-drop simulation preserved; no backend contract supplied | PRESERVED |
 | PAN/KYC/KYB identity providers | Explicit demo providers preserved; no backend contracts supplied | PRESERVED |
 | Final application submission | Existing fake reference submission remains outside real Step 1 integration; must not be represented as live submission | BLOCKED |

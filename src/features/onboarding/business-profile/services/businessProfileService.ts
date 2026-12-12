@@ -15,8 +15,12 @@ export function getBusinessCategories(): Promise<BusinessCategory[]> {
 }
 
 export function getBusinessSubcategories(categoryCode: string): Promise<BusinessSubcategory[]> {
+  const normalizedCategoryCode = categoryCode?.trim();
+  if (!normalizedCategoryCode || /\s/.test(normalizedCategoryCode) || normalizedCategoryCode !== normalizedCategoryCode.toUpperCase()) {
+    return Promise.reject(new Error("A valid business category code is required."));
+  }
   return axiosInstance
-    .get<ApiResponse<BusinessSubcategory[]>>(API_ENDPOINTS.businessCategorySubcategories(categoryCode))
+    .get<ApiResponse<BusinessSubcategory[]>>(API_ENDPOINTS.businessCategorySubcategories(normalizedCategoryCode))
     .then((response) => response.data.data);
 }
 

@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { ENTITY_TYPE_OPTIONS } from "../../../mocks/options";
 import { Step3CompanyDetailsData, BusinessEntityType } from "../../../types";
-import { lookupCompanyByCinOrLlpin } from "../../../services/verificationService";
+import { useVerifyCin } from "../../../company-details/hooks/useCompanyDetails";
 
 interface EntityClassificationSectionProps {
   data: Step3CompanyDetailsData;
@@ -38,8 +38,8 @@ export function EntityClassificationSection({
   stepErrors,
   maxDate,
 }: EntityClassificationSectionProps) {
-  const [isVerifyingRegistry, setIsVerifyingRegistry] = useState(false);
   const [registryError, setRegistryError] = useState<string | null>(null);
+  const verifyCin = useVerifyCin();
 
   const currentEntityConfig = ENTITY_TYPE_OPTIONS.find(
     (e) => e.value === data.entityType
@@ -80,7 +80,7 @@ export function EntityClassificationSection({
 
   const isRequiredRegistration = isCorporate || isLlp;
 
-  // Execute Simulated CIN / LLPIN Registry Verification & Director Retrieval
+  // Execute CIN Registry Verification & Director Retrieval
   const handleVerifyRegistry = useCallback(async () => {
     if (!data.registrationNumber || !data.registrationNumber.trim()) {
       setRegistryError(
@@ -91,87 +91,59 @@ export function EntityClassificationSection({
       return;
     }
 
-    setIsVerifyingRegistry(true);
     setRegistryError(null);
 
     try {
-      const result = await lookupCompanyByCinOrLlpin(
-        data.registrationNumber,
-        data.entityType
-      );
+      const result = await verifyCin.mutateAsync({
+        entityType: data.entityType,
+        cinNumber: data.registrationNumber,
+      });
 
-      if (result && result.verified) {
+      if (result.registryVerificationStatus === "VERIFIED") {
         onUpdate({
+          entityType: result.entityType,
+          registrationNumber: result.cinNumber || data.registrationNumber,
+          legalEntityName: result.legalEntityName || data.legalEntityName,
+          incorporationDate: result.incorporationDate || data.incorporationDate,
+          companyRegistrationNumber: result.companyRegistrationNumber || undefined,
+          companyCategory: result.companyCategory || undefined,
+          classOfCompany: result.classOfCompany || undefined,
+          companySubCategory: result.companySubCategory || undefined,
+          companyEmail: result.companyEmail || undefined,
+          companyStatus: result.companyStatus || undefined,
+          authorisedCapital: result.authorisedCapital || undefined,
+          paidUpCapital: result.paidUpCapital || undefined,
+          industry: result.industry || undefined,
+          providerEntityType: result.providerEntityType || undefined,
           isRegistryVerified: true,
           registryVerificationStatus: "VERIFIED",
-          companyStatus: result.companyStatus,
-          retrievedDirectors: result.directors,
-          legalEntityName: data.legalEntityName || result.legalEntityName,
-          incorporationDate: data.incorporationDate || result.incorporationDate,
-          panNumber: data.panNumber || result.panNumber,
+          retrievedDirectors: (result.directors || []).map((director) => ({
+            din: director.dinNumber || "",
+            dinNumber: director.dinNumber || "",
+            name: director.fullName || "",
+            fullName: director.fullName || "",
+            designation: director.designation || "",
+            appointedDate: director.appointmentDate || undefined,
+            directorStatus: director.directorStatus,
+            source: director.source,
+            retrievedAt: director.retrievedAt,
+            disqualified1642: director.disqualified1642,
+            dinDeactivated: director.dinDeactivated,
+          })),
         });
         setRegistryError(null);
       } else {
         setRegistryError(
-          `Unable to verify ${isCorporate ? "CIN" : "LLPIN"} with simulated MCA records. You can enter details manually.`
+          `Unable to verify ${isCorporate ? "CIN" : "LLPIN"} with the registry provider. You can enter details manually.`
         );
       }
     } catch {
-      setRegistryError("Registry verification timed out. Please retry or enter details manually.");
-    } finally {
-      setIsVerifyingRegistry(false);
+      setRegistryError("CIN verification failed. Please retry or enter details manually.");
     }
-  }, [data.registrationNumber, data.entityType, data.legalEntityName, data.incorporationDate, data.panNumber, isCorporate, onUpdate]);
+  }, [data.registrationNumber, data.entityType, data.legalEntityName, data.incorporationDate, isCorporate, onUpdate, verifyCin]);
 
   return (
     <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
-      {/* Business Constitution / Entity Type */}
-      <div className="space-y-1.5">
-        <Label htmlFor="entityType" className="text-sm font-semibold">
-          Business Constitution / Entity Type <span className="text-destructive">*</span>
-        </Label>
-        <Select
-          value={data.entityType}
-          onValueChange={(val) => {
-            if (val && val !== data.entityType) {
-              onUpdate({
-                entityType: val as BusinessEntityType,
-                registrationNumber: "",
-                isRegistryVerified: false,
-                registryVerificationStatus: "NOT_STARTED",
-                retrievedDirectors: [],
-                companyStatus: undefined,
-              });
-              setRegistryError(null);
-            }
-          }}
-        >
-          <SelectTrigger
-            id="entityType"
-            className="w-full"
-            aria-invalid={Boolean(stepErrors["entityType"])}
-            aria-describedby={stepErrors["entityType"] ? "entityType-error" : undefined}
-          >
-            <SelectValue placeholder="Select business constitution" />
-          </SelectTrigger>
-          <SelectContent>
-            {ENTITY_TYPE_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                <div className="flex flex-col text-left py-0.5">
-                  <span className="font-semibold text-foreground">{opt.label}</span>
-                  <span className="text-xs text-muted-foreground">{opt.description}</span>
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {stepErrors["entityType"] && (
-          <p id="entityType-error" role="alert" className="text-xs font-medium text-destructive">
-            {stepErrors["entityType"]}
-          </p>
-        )}
-      </div>
-
       {/* Corporate / Entity Registration Identifier with MCA Lookup for Companies & LLPs */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
@@ -201,6 +173,17 @@ export function EntityClassificationSection({
                 registrationNumber: val,
                 isRegistryVerified: false,
                 registryVerificationStatus: "NOT_STARTED",
+                retrievedDirectors: [],
+                companyStatus: undefined,
+                companyRegistrationNumber: undefined,
+                companyCategory: undefined,
+                classOfCompany: undefined,
+                companySubCategory: undefined,
+                companyEmail: undefined,
+                authorisedCapital: undefined,
+                paidUpCapital: undefined,
+                industry: undefined,
+                providerEntityType: undefined,
               });
               setRegistryError(null);
             }}
@@ -218,10 +201,10 @@ export function EntityClassificationSection({
               variant={data.isRegistryVerified ? "outline" : "default"}
               size="sm"
               onClick={handleVerifyRegistry}
-              disabled={isVerifyingRegistry || !data.registrationNumber?.trim()}
+              disabled={verifyCin.isPending || !data.registrationNumber?.trim()}
               className="h-10 px-4 shrink-0 font-medium"
             >
-              {isVerifyingRegistry ? (
+              {verifyCin.isPending ? (
                 <>
                   <RefreshCw className="mr-1.5 size-3.5 animate-spin" />
                   Verifying...
@@ -264,8 +247,64 @@ export function EntityClassificationSection({
         )}
       </div>
 
+      {/* Business Constitution / Entity Type */}
+      <div className="space-y-1.5">
+        <Label htmlFor="entityType" className="text-sm font-semibold">
+          Business Constitution / Entity Type <span className="text-destructive">*</span>
+        </Label>
+        <Select
+          value={data.entityType}
+          onValueChange={(val) => {
+            if (val && val !== data.entityType) {
+              onUpdate({
+                entityType: val as BusinessEntityType,
+                registrationNumber: "",
+                isRegistryVerified: false,
+                registryVerificationStatus: "NOT_STARTED",
+                retrievedDirectors: [],
+                companyStatus: undefined,
+                companyRegistrationNumber: undefined,
+                companyCategory: undefined,
+                classOfCompany: undefined,
+                companySubCategory: undefined,
+                companyEmail: undefined,
+                authorisedCapital: undefined,
+                paidUpCapital: undefined,
+                industry: undefined,
+                providerEntityType: undefined,
+              });
+              setRegistryError(null);
+            }
+          }}
+        >
+          <SelectTrigger
+            id="entityType"
+            className="w-full"
+            aria-invalid={Boolean(stepErrors["entityType"])}
+            aria-describedby={stepErrors["entityType"] ? "entityType-error" : undefined}
+          >
+            <SelectValue placeholder="Select business constitution" />
+          </SelectTrigger>
+          <SelectContent>
+            {ENTITY_TYPE_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                <div className="flex flex-col text-left py-0.5">
+                  <span className="font-semibold text-foreground">{opt.label}</span>
+                  <span className="text-xs text-muted-foreground">{opt.description}</span>
+                </div>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {stepErrors["entityType"] && (
+          <p id="entityType-error" role="alert" className="text-xs font-medium text-destructive">
+            {stepErrors["entityType"]}
+          </p>
+        )}
+      </div>
+
       {/* Verified Registry Details & Retrieved Directors Card */}
-      {data.isRegistryVerified && data.retrievedDirectors && data.retrievedDirectors.length > 0 && (
+      {data.isRegistryVerified && (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-emerald-700 dark:text-emerald-300 font-semibold border-b border-emerald-500/20 pb-2">
             <div className="flex items-center gap-1.5">
@@ -278,10 +317,36 @@ export function EntityClassificationSection({
           </div>
 
           <div className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-2 text-muted-foreground">
+              {data.companyRegistrationNumber && (
+                <span>Registration No: <span className="font-medium text-foreground">{data.companyRegistrationNumber}</span></span>
+              )}
+              {data.companyCategory && (
+                <span>Category: <span className="font-medium text-foreground">{data.companyCategory}</span></span>
+              )}
+              {data.classOfCompany && (
+                <span>Class: <span className="font-medium text-foreground">{data.classOfCompany}</span></span>
+              )}
+              {data.companySubCategory && (
+                <span>Subcategory: <span className="font-medium text-foreground">{data.companySubCategory}</span></span>
+              )}
+              {data.companyEmail && (
+                <span>Email: <span className="font-medium text-foreground">{data.companyEmail}</span></span>
+              )}
+              {data.industry && (
+                <span>Industry: <span className="font-medium text-foreground">{data.industry}</span></span>
+              )}
+              {data.authorisedCapital && (
+                <span>Authorised Capital: <span className="font-medium text-foreground">{data.authorisedCapital}</span></span>
+              )}
+              {data.paidUpCapital && (
+                <span>Paid-up Capital: <span className="font-medium text-foreground">{data.paidUpCapital}</span></span>
+              )}
+            </div>
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <Users className="size-3.5 text-primary" />
-                Retrieved {isLlp ? "Designated Partners" : "Directors"} ({data.retrievedDirectors.length})
+                Retrieved {isLlp ? "Designated Partners" : "Directors"} ({data.retrievedDirectors?.length || 0})
               </span>
               <span className="text-[11px]">
                 MCA Verified &bull; No manual DIN entry needed
@@ -289,7 +354,7 @@ export function EntityClassificationSection({
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2 pt-1">
-              {data.retrievedDirectors.map((director, idx) => (
+              {(data.retrievedDirectors || []).map((director, idx) => (
                 <div
                   key={idx}
                   className="rounded border border-border/80 bg-background/80 p-2.5 space-y-1"
@@ -306,6 +371,17 @@ export function EntityClassificationSection({
                       <span>Since {director.appointedDate}</span>
                     )}
                   </div>
+                  {director.directorStatus && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Status: {director.directorStatus}
+                    </p>
+                  )}
+                  {(director.disqualified1642 || director.dinDeactivated) && (
+                    <div className="flex gap-3 text-[10px] text-muted-foreground">
+                      {director.disqualified1642 && <span>Disqualified: {director.disqualified1642}</span>}
+                      {director.dinDeactivated && <span>DIN Deactivated: {director.dinDeactivated}</span>}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

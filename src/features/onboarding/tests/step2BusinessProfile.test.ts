@@ -80,6 +80,12 @@ async function runAsyncCases() {
     axiosInstance.defaults.adapter = originalAdapter;
   }
 
+  await assert.rejects(
+    getBusinessSubcategories("Financial Services & FinTech"),
+    /valid business category code/,
+    "Subcategory requests must reject display labels"
+  );
+
   try {
     axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
       data: {

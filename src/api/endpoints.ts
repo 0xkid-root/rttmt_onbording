@@ -11,4 +11,10 @@ export const API_ENDPOINTS = {
   monthlyTransactionVolumes: "/api/v1/master-data/monthly-transaction-volumes",
   businessProfile: (onboardingReference: string) =>
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/business-profile`,
+  companyDetails: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details`,
+  verifyCin: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details/verify-cin`,
+  verifyGstin: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details/verify-gstin`,
 } as const;

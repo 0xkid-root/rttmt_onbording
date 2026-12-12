@@ -21,7 +21,13 @@ export function Step2BusinessProfile() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const categoriesQuery = useBusinessCategories();
-  const subcategoriesQuery = useBusinessSubcategories(data.businessCategory);
+  const validCategoryCodes = categoriesQuery.data?.map((category) => category.code) ?? [];
+  const validCategoryCode =
+    typeof data.businessCategory === "string" &&
+    validCategoryCodes.includes(data.businessCategory)
+      ? data.businessCategory
+      : "";
+  const subcategoriesQuery = useBusinessSubcategories(validCategoryCode, validCategoryCodes);
   const volumesQuery = useMonthlyTransactionVolumes();
   const savedProfileQuery = useSavedBusinessProfile();
   const profileHydratedRef = useRef(false);
@@ -31,14 +37,14 @@ export function Step2BusinessProfile() {
     if (
       !savedProfileQuery.data ||
       profileHydratedRef.current ||
-      categoriesQuery.isLoading
+      !categoriesQuery.isSuccess
     ) return;
     profileHydratedRef.current = true;
     const savedCategory = savedProfileQuery.data.businessCategory;
     const categoryCode =
       categoriesQuery.data?.find(
         (category) => category.code === savedCategory || category.label === savedCategory
-      )?.code ?? savedCategory ?? "";
+      )?.code ?? "";
 
     updateStepData("step2", {
       brandName: savedProfileQuery.data.brandName ?? "",
@@ -53,7 +59,7 @@ export function Step2BusinessProfile() {
   }, [
     savedProfileQuery.data,
     categoriesQuery.data,
-    categoriesQuery.isLoading,
+    categoriesQuery.isSuccess,
     updateStepData,
   ]);
 

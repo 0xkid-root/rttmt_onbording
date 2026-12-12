@@ -14,6 +14,7 @@ import {
 } from "../services/storageService";
 import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
 import { useSaveBusinessProfile } from "../business-profile/hooks/useBusinessProfile";
+import { useSaveCompanyDetails } from "../company-details/hooks/useCompanyDetails";
 import { validateAndNormalizeWebUrl } from "../utils/formatters";
 import { getApiErrorMessage } from "@/api/axiosInstance";
 import { store } from "@/store";
@@ -53,11 +54,13 @@ export function useOnboardingWizard(): WizardHookReturn {
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const step1SubmissionRef = useRef(false);
   const step2SubmissionRef = useRef(false);
+  const step3SubmissionRef = useRef(false);
   const dispatch = useAppDispatch();
 
   const issueOnboardingToken = useIssueOnboardingToken();
   const createOnboardingApplication = useCreateOnboardingApplication();
   const saveBusinessProfile = useSaveBusinessProfile();
+  const saveCompanyDetails = useSaveCompanyDetails();
 
   // Initialize draft from localStorage if present
   useEffect(() => {
@@ -314,6 +317,48 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
 
+    if (currentStep === 3) {
+      if (step3SubmissionRef.current || saveCompanyDetails.isPending) return false;
+
+      const gstin = (formData.step3.gstin || "").trim().toUpperCase();
+      if (gstin) {
+        if (
+          formData.step3.gstinVerificationStatus !== "VERIFIED" ||
+          formData.step3.verifiedGstin !== gstin
+        ) {
+          toast.error("Verify GSTIN before saving", {
+            description: "The GSTIN entered must match the successfully verified GSTIN.",
+          });
+          return false;
+        }
+      }
+
+      step3SubmissionRef.current = true;
+      setIsSubmitting(true);
+      try {
+        await saveCompanyDetails.mutateAsync({
+          entityType: formData.step3.entityType,
+          cinNumber: formData.step3.registrationNumber?.trim() || "",
+          legalEntityName: formData.step3.legalEntityName.trim(),
+          incorporationDate: formData.step3.incorporationDate,
+          companyPan: formData.step3.panNumber.trim().toUpperCase(),
+          gstin,
+        });
+
+        dispatch(setApplicationProgress({ currentStage: 3, currentStep: 4 }));
+        setCurrentStep(4);
+        setStepErrors({});
+        saveDraftToStorage(formData, 4);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        step3SubmissionRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
     if (currentStep < 9) {
       const next = currentStep + 1;
       setCurrentStep(next);
@@ -324,7 +369,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, dispatch]);
+  }, [currentStep, formData, validateCurrentStep, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, dispatch]);
 
   // Previous step
   const prevStep = useCallback(() => {
