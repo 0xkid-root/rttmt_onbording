@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAppDispatch } from "@/store/hooks";
+import { clearOnboardingSessionState } from "@/store/authBridge";
 import { clearAuth } from "@/store/slices/authSlice";
 import { clearVerification } from "@/store/slices/verificationSlice";
 import * as service from "../services/accountVerificationService";
@@ -22,6 +23,7 @@ export function useLogoutOnboardingSession() {
     onSettled: () => {
       dispatch(clearAuth());
       dispatch(clearVerification());
+      clearOnboardingSessionState();
       queryClient.clear();
       router.replace("/");
     },

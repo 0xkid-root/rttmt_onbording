@@ -20,6 +20,7 @@ export function Step2BusinessProfile() {
   const data = formData.step2;
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const categoriesQuery = useBusinessCategories();
   const validCategoryCodes = categoriesQuery.data?.map((category) => category.code) ?? [];
   const validCategoryCode =
@@ -119,7 +120,7 @@ export function Step2BusinessProfile() {
               : "No completed business profile yet."}
           </p>
         )}
-        {(!accessToken || !onboardingReference) && (
+        {sessionRestored && (!accessToken || !onboardingReference) && (
           <p className="mt-1 text-xs font-medium text-destructive" role="alert">
             Step 1 authentication or onboarding reference is missing. Please retry Account Verification.
           </p>

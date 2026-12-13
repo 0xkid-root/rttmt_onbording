@@ -18,6 +18,7 @@ export function Step4BusinessAddress() {
   const hydratedRef = useRef(false);
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
 
   useEffect(() => {
     if (!savedAddress.data || hydratedRef.current) return;
@@ -133,7 +134,7 @@ export function Step4BusinessAddress() {
         <p className="mt-1 text-sm text-muted-foreground">
           Provide your official registered legal office address and operational fulfillment centers.
         </p>
-        {savedAddress.isLoading && (
+        {/* {savedAddress.isLoading && (
           <p className="mt-1 text-xs text-muted-foreground">Loading saved business address...</p>
         )}
         {savedAddress.isError && (
@@ -141,11 +142,11 @@ export function Step4BusinessAddress() {
             {getApiErrorMessage(savedAddress.error)}
           </p>
         )}
-        {(!accessToken || !onboardingReference) && (
+        {sessionRestored && (!accessToken || !onboardingReference) && (
           <p className="mt-1 text-xs font-medium text-destructive" role="alert">
             Step 1 authentication or onboarding reference is missing. Please retry Account Verification.
           </p>
-        )}
+        )} */}
       </div>
 
       <div className="grid gap-6">

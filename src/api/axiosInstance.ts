@@ -28,6 +28,12 @@ declare module "axios" {
 interface AuthHandlers {
   onTokenRefreshed: (session: OnboardingTokenResponse) => void;
   onRefreshFailed: () => void;
+  /**
+   * Called once the application-start restoration has finished, before the
+   * restoration promise resolves. Receives the refreshed session on success and
+   * `null` when no valid refresh cookie exists.
+   */
+  onSessionRestored?: (session: OnboardingTokenResponse | null) => void;
 }
 
 /**
@@ -163,17 +169,35 @@ export function restoreOnboardingSession(): Promise<boolean> {
   if (restorePromise) return restorePromise;
 
   restorePromise = refreshOnboardingSession()
-    .then(() => {
+    .then((session) => {
       restoreResult = true;
+      // Restore the persisted onboarding identity before callers proceed, so
+      // Step 2+ requests always start with the merchant's reference in place.
+      authHandlers?.onSessionRestored?.(session);
       return true;
     })
-    .catch(() => false)
+    .catch(() => {
+      authHandlers?.onSessionRestored?.(null);
+      return false;
+    })
     .finally(() => {
       sessionRestored = true;
       restorePromise = null;
     });
 
   return restorePromise;
+}
+
+/**
+ * Test-only helper: clears the module-level restoration cache so the
+ * application-start flow can be exercised more than once in a single process.
+ */
+export function resetAuthSessionStateForTests(): void {
+  accessToken = null;
+  refreshPromise = null;
+  restorePromise = null;
+  sessionRestored = false;
+  restoreResult = false;
 }
 
 export function getApiErrorMessage(error: unknown): string {

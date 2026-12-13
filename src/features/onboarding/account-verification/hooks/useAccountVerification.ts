@@ -4,8 +4,19 @@ import { useMutation } from "@tanstack/react-query";
 import { useAppDispatch } from "@/store/hooks";
 import { setEmailSession, setEmailVerified, setMobileSession, setMobileVerified } from "@/store/slices/verificationSlice";
 import { clearAuth, setOnboardingToken } from "@/store/slices/authSlice";
-import { setIdempotencyKey, setOnboardingReference, setApplicationProgress } from "@/store/slices/onboardingSlice";
+import {
+  clearOnboardingSession,
+  markOnboardingSessionResolved,
+  setIdempotencyKey,
+  setOnboardingReference,
+  setApplicationProgress,
+} from "@/store/slices/onboardingSlice";
 import { clearVerification } from "@/store/slices/verificationSlice";
+import {
+  clearOnboardingSessionFromStorage,
+  loadOnboardingSessionFromStorage,
+  persistCreatedOnboardingApplication,
+} from "../../services/sessionStorage";
 import * as service from "../services/accountVerificationService";
 import { store } from "@/store";
 import { AxiosError } from "axios";
@@ -101,6 +112,14 @@ export function useIssueOnboardingToken() {
         expiresAt: data.expiresAt,
         authority: data.authority,
       }));
+
+      // If a different merchant was previously stored in this browser, discard
+      // its onboarding identity before this merchant creates a new application.
+      const stored = loadOnboardingSessionFromStorage();
+      if (stored && stored.merchantId !== data.merchantId) {
+        clearOnboardingSessionFromStorage();
+        dispatch(clearOnboardingSession());
+      }
     },
     onError: (error) => {
       if (error instanceof AxiosError && error.response?.status === 401) dispatch(clearAuth());
@@ -131,7 +150,21 @@ export function useCreateOnboardingApplication() {
         currentStage: data.currentStage,
         currentStep: data.currentStep,
       }));
+      dispatch(markOnboardingSessionResolved());
       dispatch(clearVerification());
+
+      // Persist the session identity only after the application was created,
+      // so a reload can restore the reference without repeating OTP.
+      const merchantId = store.getState().auth.merchantId;
+      if (merchantId != null) {
+        persistCreatedOnboardingApplication({
+          merchantId,
+          onboardingReference: data.onboardingReference,
+          idempotencyKey: store.getState().onboarding.idempotencyKey,
+          currentStage: data.currentStage,
+          currentStep: data.currentStep,
+        });
+      }
     },
     onError: (error) => {
       if (error instanceof AxiosError && error.response?.status === 401) dispatch(clearAuth());

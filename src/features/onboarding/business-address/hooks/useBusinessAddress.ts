@@ -5,14 +5,20 @@ import { AxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/api/axiosInstance";
+import { ensureOnboardingSessionReady } from "@/store/authBridge";
+import { store } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearAuth } from "@/store/slices/authSlice";
+import {
+  canRunReferenceOnboardingQuery,
+} from "../../services/sessionReadiness";
 import * as service from "../services/businessAddressService";
 import type { SaveBusinessAddressRequest } from "../types";
 
 export function useSavedBusinessAddress() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
 
   const query = useQuery({
@@ -23,7 +29,12 @@ export function useSavedBusinessAddress() {
       }
       return service.getBusinessAddress(onboardingReference);
     },
-    enabled: Boolean(accessToken) && Boolean(onboardingReference),
+    enabled:
+      canRunReferenceOnboardingQuery(
+        sessionRestored,
+        accessToken,
+        onboardingReference
+      ),
   });
 
   useEffect(() => {
@@ -36,18 +47,20 @@ export function useSavedBusinessAddress() {
 }
 
 export function useSaveBusinessAddress() {
-  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SaveBusinessAddressRequest) => {
+    mutationFn: async (payload: SaveBusinessAddressRequest) => {
+      const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) {
         throw new Error("The onboarding reference is missing.");
       }
       return service.saveBusinessAddress(onboardingReference, payload);
     },
     onSuccess: async (data) => {
+      const onboardingReference =
+        store.getState().onboarding.onboardingReference;
       queryClient.setQueryData(["business-address", "saved", onboardingReference], data);
       await queryClient.invalidateQueries({
         queryKey: ["business-address", "saved", onboardingReference],

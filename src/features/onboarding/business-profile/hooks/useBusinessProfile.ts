@@ -5,18 +5,25 @@ import { AxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/api/axiosInstance";
+import { ensureOnboardingSessionReady } from "@/store/authBridge";
+import { store } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearAuth } from "@/store/slices/authSlice";
+import {
+  canRunProtectedOnboardingQuery,
+  canRunReferenceOnboardingQuery,
+} from "../../services/sessionReadiness";
 import * as service from "../services/businessProfileService";
 import type { SaveBusinessProfileRequest } from "../types";
 
 export function useBusinessCategories() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
   const query = useQuery({
     queryKey: ["business-profile", "master-data", "categories"],
     queryFn: service.getBusinessCategories,
-    enabled: Boolean(accessToken),
+    enabled: canRunProtectedOnboardingQuery(sessionRestored, accessToken),
   });
 
   useEffect(() => {
@@ -30,6 +37,7 @@ export function useBusinessCategories() {
 
 export function useBusinessSubcategories(categoryCode: string | null | undefined, validCategoryCodes: string[] = []) {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
   const normalizedCategoryCode =
     typeof categoryCode === "string" ? categoryCode.trim() : "";
@@ -39,7 +47,9 @@ export function useBusinessSubcategories(categoryCode: string | null | undefined
   const query = useQuery({
     queryKey: ["business-profile", "master-data", "subcategories", isValidCategoryCode ? normalizedCategoryCode : ""],
     queryFn: () => service.getBusinessSubcategories(normalizedCategoryCode),
-    enabled: Boolean(accessToken) && isValidCategoryCode,
+    enabled:
+      canRunProtectedOnboardingQuery(sessionRestored, accessToken) &&
+      isValidCategoryCode,
   });
 
   useEffect(() => {
@@ -53,11 +63,12 @@ export function useBusinessSubcategories(categoryCode: string | null | undefined
 
 export function useMonthlyTransactionVolumes() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
   const query = useQuery({
     queryKey: ["business-profile", "master-data", "monthly-volumes"],
     queryFn: service.getMonthlyTransactionVolumes,
-    enabled: Boolean(accessToken),
+    enabled: canRunProtectedOnboardingQuery(sessionRestored, accessToken),
   });
 
   useEffect(() => {
@@ -72,6 +83,7 @@ export function useMonthlyTransactionVolumes() {
 export function useSavedBusinessProfile() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
   const query = useQuery({
     queryKey: ["business-profile", "saved", onboardingReference],
@@ -81,7 +93,12 @@ export function useSavedBusinessProfile() {
       }
       return service.getBusinessProfile(onboardingReference);
     },
-    enabled: Boolean(accessToken) && Boolean(onboardingReference),
+    enabled:
+      canRunReferenceOnboardingQuery(
+        sessionRestored,
+        accessToken,
+        onboardingReference
+      ),
   });
 
   useEffect(() => {
@@ -94,14 +111,13 @@ export function useSavedBusinessProfile() {
 }
 
 export function useSaveBusinessProfile() {
-  const accessToken = useAppSelector((state) => state.auth.accessToken);
-  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SaveBusinessProfileRequest) => {
-      if (!accessToken) {
+    mutationFn: async (payload: SaveBusinessProfileRequest) => {
+      const onboardingReference = await ensureOnboardingSessionReady();
+      if (!store.getState().auth.accessToken) {
         throw new Error("The onboarding token is missing or expired. Please retry Step 1.");
       }
       if (!onboardingReference) {
@@ -110,6 +126,8 @@ export function useSaveBusinessProfile() {
       return service.saveBusinessProfile(onboardingReference, payload);
     },
     onSuccess: async (data) => {
+      const onboardingReference =
+        store.getState().onboarding.onboardingReference;
       queryClient.setQueryData(["business-profile", "saved", onboardingReference], data);
       await queryClient.invalidateQueries({
         queryKey: ["business-profile", "saved", onboardingReference],

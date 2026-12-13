@@ -5,14 +5,20 @@ import { AxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/api/axiosInstance";
+import { ensureOnboardingSessionReady } from "@/store/authBridge";
+import { store } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearAuth } from "@/store/slices/authSlice";
+import {
+  canRunReferenceOnboardingQuery,
+} from "../../services/sessionReadiness";
 import * as service from "../services/companyDetailsService";
 import type { SaveCompanyDetailsRequest } from "../types";
 
 export function useSavedCompanyDetails() {
   const accessToken = useAppSelector((state) => state.auth.accessToken);
   const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
+  const sessionRestored = useAppSelector((state) => state.onboarding.sessionRestored);
   const dispatch = useAppDispatch();
   const query = useQuery({
     queryKey: ["company-details", "saved", onboardingReference],
@@ -20,7 +26,12 @@ export function useSavedCompanyDetails() {
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
       return service.getCompanyDetails(onboardingReference);
     },
-    enabled: Boolean(accessToken) && Boolean(onboardingReference),
+    enabled:
+      canRunReferenceOnboardingQuery(
+        sessionRestored,
+        accessToken,
+        onboardingReference
+      ),
   });
 
   useEffect(() => {
@@ -31,11 +42,11 @@ export function useSavedCompanyDetails() {
 }
 
 export function useVerifyCin() {
-  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const dispatch = useAppDispatch();
 
   return useMutation({
-    mutationFn: ({ entityType, cinNumber }: { entityType: string; cinNumber: string }) => {
+    mutationFn: async ({ entityType, cinNumber }: { entityType: string; cinNumber: string }) => {
+      const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
       return service.verifyCin(onboardingReference, entityType, cinNumber);
     },
@@ -54,11 +65,11 @@ export function useVerifyCin() {
 }
 
 export function useVerifyGstin() {
-  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const dispatch = useAppDispatch();
 
   return useMutation({
-    mutationFn: (gstinNumber: string) => {
+    mutationFn: async (gstinNumber: string) => {
+      const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
       return service.verifyGstin(onboardingReference, gstinNumber);
     },
@@ -77,16 +88,18 @@ export function useVerifyGstin() {
 }
 
 export function useSaveCompanyDetails() {
-  const onboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SaveCompanyDetailsRequest) => {
+    mutationFn: async (payload: SaveCompanyDetailsRequest) => {
+      const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
       return service.saveCompanyDetails(onboardingReference, payload);
     },
     onSuccess: async (data) => {
+      const onboardingReference =
+        store.getState().onboarding.onboardingReference;
       queryClient.setQueryData(["company-details", "saved", onboardingReference], data);
       await queryClient.invalidateQueries({ queryKey: ["company-details", "saved", onboardingReference] });
       toast.success("Company details saved successfully");

@@ -15,6 +15,7 @@
   - Redux owns auth, verification, onboarding, and UI state.
   - React Hook Form/Zod remain the validation direction for form work; existing cross-step wizard state remains in React Context to avoid unnecessary restructuring.
   - Verification grants and sessions are Redux memory state only and are cleared after token issuance or contact changes.
+  - The non-secret onboarding identity (`onboardingReference`, `merchantId`, idempotency key, progress) is persisted under `rttmt_onboarding_session_v1`, separately from the form draft, and restored after the app-start refresh only when the merchant id matches. No access/refresh tokens are stored in browser storage.
 
 ## B. Architecture Status
 
@@ -123,3 +124,5 @@ Frontend live testing remains pending a complete browser flow and real OTP/provi
 - 2026-12-11: Production build passed on retry and emitted a known-security-vulnerability upgrade reminder for Next.js 16.4.2.
 - 2026-12-12: Added HttpOnly refresh-cookie session flow: single-flight 401 refresh with one retry, app-start session restoration, and logout with local auth cleanup. Credentialed CORS stays limited to token/refresh/logout because the backend's general API policy does not allow credentials.
 - 2026-12-12: Auth refresh test suite added. Typecheck, lint, full test suite, and production build passed (build required a retry after the Next.js security reminder).
+- 2026-12-12: Added `rttmt_onboarding_session_v1` persistence for the onboarding reference, merchant id, idempotency key, and progress. It is written only after a successful Step 1 application creation, restored after the app-start refresh only when `merchantId` matches, and cleared on logout. Steps 2+ queries wait for `sessionRestored`; mutations await the same restoration before reading the reference.
+- 2026-12-12: Added the onboarding session persistence test suite (10 checks, including reload restoration, merchant mismatch, token rotation, Step 3/Step 4 saves, query gating, logout, and OTP regression). Typecheck, lint, full `npm test`, and production build pass (build required the known Next.js 16.4.2 security reminder retry). Also restored the pre-existing `gmail.com`/`googlemail.com` disallowed-domain entries required by the Step 1 suite (removed in commit `c520717`).

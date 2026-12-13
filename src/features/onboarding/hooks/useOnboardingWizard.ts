@@ -12,6 +12,7 @@ import {
   clearDraftFromStorage,
   submitApplication,
 } from "../services/storageService";
+import { updateStoredOnboardingProgress } from "../services/sessionStorage";
 import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
 import { useSaveBusinessProfile } from "../business-profile/hooks/useBusinessProfile";
 import { useSaveCompanyDetails } from "../company-details/hooks/useCompanyDetails";
@@ -294,6 +295,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         });
 
         dispatch(setApplicationProgress({ currentStage: 2, currentStep: 3 }));
+        updateStoredOnboardingProgress(2, 3);
         setCurrentStep(3);
         setStepErrors({});
         saveDraftToStorage({
@@ -349,6 +351,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         });
 
         dispatch(setApplicationProgress({ currentStage: 3, currentStep: 4 }));
+        updateStoredOnboardingProgress(3, 4);
         setCurrentStep(4);
         setStepErrors({});
         saveDraftToStorage(formData, 4);
@@ -414,6 +417,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         updateStepData("step4", updatedStep4);
 
         dispatch(setApplicationProgress({ currentStage: 4, currentStep: 5 }));
+        updateStoredOnboardingProgress(4, 5);
         setCurrentStep(5);
         setStepErrors({});
         saveDraftToStorage({
