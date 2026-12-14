@@ -21,4 +21,22 @@ export const API_ENDPOINTS = {
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/company-details/verify-gstin`,
   businessAddress: (onboardingReference: string) =>
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/business-address`,
+  settlementBank: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/settlement-bank`,
+  kybDocuments: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/documents`,
+  kybDocument: (onboardingReference: string, documentId: number | string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/documents/${encodeURIComponent(documentId)}`,
+  kybDocumentContent: (onboardingReference: string, documentId: number | string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/documents/${encodeURIComponent(documentId)}/content`,
+  kybUbos: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/kyb/ubos`,
+  kybUbo: (onboardingReference: string, uboId: number | string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/kyb/ubos/${encodeURIComponent(uboId)}`,
+  kybTotalHolding: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/kyb/total-holding`,
+  kybNoSingleIndividual: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/kyb/no-single-individual`,
+  onboardingReview: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/review`,
 } as const;

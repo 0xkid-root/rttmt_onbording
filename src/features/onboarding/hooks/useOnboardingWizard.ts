@@ -22,6 +22,10 @@ import { getApiErrorMessage } from "@/api/axiosInstance";
 import { store } from "@/store";
 import { useAppDispatch } from "@/store/hooks";
 import { setApplicationProgress } from "@/store/slices/onboardingSlice";
+import { isStep6Completed } from "../kyb/services/kybService";
+import { useStep6Review } from "../kyb/hooks/useKybIntegration";
+import { isSettlementSubmissionInFlight, isStep7Completed } from "../settlement-account/services/settlementAccountService";
+import { useSettlementAccountReview } from "../settlement-account/hooks/useSettlementAccount";
 
 export interface WizardHookReturn {
   currentStep: number;
@@ -58,7 +62,11 @@ export function useOnboardingWizard(): WizardHookReturn {
   const step2SubmissionRef = useRef(false);
   const step3SubmissionRef = useRef(false);
   const step4SubmissionRef = useRef(false);
+  const step6ProgressRef = useRef(false);
+  const step7ProgressRef = useRef(false);
   const dispatch = useAppDispatch();
+  const step6Review = useStep6Review();
+  const step7Review = useSettlementAccountReview();
 
   const issueOnboardingToken = useIssueOnboardingToken();
   const createOnboardingApplication = useCreateOnboardingApplication();
@@ -132,6 +140,13 @@ export function useOnboardingWizard(): WizardHookReturn {
   // Validate a specific step against its Zod schema
   const validateStep = useCallback(
     (stepNumber: number) => {
+      if (stepNumber === 7) {
+        const complete = !step7Review.isError && isStep7Completed(step7Review.data);
+        return {
+          isValid: complete,
+          errors: complete ? {} : { isBankVerified: "Complete Penny Drop verification to finish Step 7" },
+        };
+      }
       const stepKey = `step${stepNumber}` as StepKey;
       const schema = stepSchemas[stepKey];
       const data = formData[stepKey];
@@ -151,7 +166,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
       return { isValid: false, errors: formattedErrors };
     },
-    [formData]
+    [formData, step7Review.data, step7Review.isError]
   );
 
   // Validate active step
@@ -173,12 +188,15 @@ export function useOnboardingWizard(): WizardHookReturn {
   const completedSteps = useMemo(() => {
     const set = new Set<number>();
     for (let i = 1; i <= 9; i++) {
+      if (i === 6 || i === 7) continue;
       if (validateStep(i).isValid) {
         set.add(i);
       }
     }
+    if (isStep6Completed(step6Review.data)) set.add(6);
+    if (isStep7Completed(step7Review.data)) set.add(7);
     return set;
-  }, [validateStep]);
+  }, [step6Review.data, step7Review.data, validateStep]);
 
   // Navigate to specific step with sequential validation of intermediate steps
   const goToStep = useCallback(
@@ -195,6 +213,35 @@ export function useOnboardingWizard(): WizardHookReturn {
 
       // If jumping ahead, validate all intermediate steps between currentStep and step - 1
       for (let i = currentStep; i < step; i++) {
+        if (i === 6) {
+          const result = await step6Review.refetch();
+          if (!isStep6Completed(result.data)) {
+            setCurrentStep(6);
+            toast.error("Step 6 is not complete on the backend yet.", {
+              description: "Finish the required KYB documents and ownership declaration, then retry.",
+            });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+          continue;
+        }
+        if (i === 7) {
+          if (isSettlementSubmissionInFlight()) {
+            setCurrentStep(7);
+            toast.info("Please wait for Penny Drop verification to finish before continuing.");
+            return;
+          }
+          const result = await step7Review.refetch();
+          if (result.isError || !isStep7Completed(result.data)) {
+            setCurrentStep(7);
+            toast.error("Step 7 is not complete on the backend yet.", {
+              description: "Save the settlement account and complete Penny Drop verification before continuing.",
+            });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+          continue;
+        }
         const { isValid, errors } = validateStep(i);
         if (!isValid) {
           setCurrentStep(i);
@@ -212,11 +259,75 @@ export function useOnboardingWizard(): WizardHookReturn {
       setCurrentStep(step);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [currentStep, validateStep]
+    [currentStep, step6Review, step7Review, validateStep]
   );
 
   // Next step
   const nextStep = useCallback(async () => {
+    if (currentStep === 6) {
+      if (step6ProgressRef.current || isSubmitting) return false;
+      step6ProgressRef.current = true;
+      setIsSubmitting(true);
+      try {
+        const result = await step6Review.refetch();
+        if (!isStep6Completed(result.data)) {
+          toast.error("Step 6 is not complete on the backend yet.", {
+            description: "Finish the required KYB documents and ownership declaration, then retry.",
+          });
+          return false;
+        }
+        setCurrentStep(7);
+        setStepErrors({});
+        saveDraftToStorage(formData, 7);
+        if (typeof result.data?.currentStage === "number") {
+          dispatch(setApplicationProgress({ currentStage: result.data.currentStage, currentStep: 7 }));
+          updateStoredOnboardingProgress(result.data.currentStage, 7);
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (error) {
+        toast.error("Unable to confirm Step 6 progress.", { description: getApiErrorMessage(error) });
+        return false;
+      } finally {
+        step6ProgressRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
+    if (currentStep === 7) {
+      if (isSettlementSubmissionInFlight()) {
+        toast.info("Please wait for Penny Drop verification to finish before continuing.");
+        return false;
+      }
+      if (step7ProgressRef.current || isSubmitting) return false;
+      step7ProgressRef.current = true;
+      setIsSubmitting(true);
+      try {
+        const result = await step7Review.refetch();
+        if (result.isError || !isStep7Completed(result.data)) {
+          toast.error("Step 7 is not complete on the backend yet.", {
+            description: "Save the settlement account and complete Penny Drop verification before continuing.",
+          });
+          return false;
+        }
+        setCurrentStep(8);
+        setStepErrors({});
+        saveDraftToStorage(formData, 8);
+        if (typeof result.data?.currentStage === "number") {
+          dispatch(setApplicationProgress({ currentStage: result.data.currentStage, currentStep: 8 }));
+          updateStoredOnboardingProgress(result.data.currentStage, 8);
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (error) {
+        toast.error("Unable to confirm Step 7 progress.", { description: getApiErrorMessage(error) });
+        return false;
+      } finally {
+        step7ProgressRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
     if (!validateCurrentStep()) return false;
 
     if (currentStep === 1) {
@@ -447,7 +558,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, validateCurrentStep, updateStepData, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, saveBusinessAddress, dispatch]);
+  }, [currentStep, formData, isSubmitting, step6Review, step7Review, validateCurrentStep, updateStepData, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, saveBusinessAddress, dispatch]);
 
   // Previous step
   const prevStep = useCallback(() => {

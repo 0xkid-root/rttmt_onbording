@@ -16,6 +16,8 @@ import { Progress } from "@/components/ui/progress";
 import { UploadedDocument } from "../../types";
 import {
   validateUploadedFile,
+  validateKybFile,
+  validateFileSignature,
   createMockUploadedDoc,
   revokeDocumentBlobUrl,
 } from "../../utils/documentHelpers";
@@ -30,6 +32,20 @@ interface DocumentUploadBoxProps {
   document?: UploadedDocument;
   onDocumentChange: (doc?: UploadedDocument) => void;
   error?: string;
+  onUpload?: (documentType: string, file: File, onProgress: (progress: number) => void) => Promise<void>;
+  onDelete?: (documentId: number) => Promise<void>;
+  onDownload?: (document: RemoteDocumentCardData) => Promise<void>;
+  remoteDocument?: RemoteDocumentCardData;
+}
+
+export interface RemoteDocumentCardData {
+  id: number;
+  originalFilename: string;
+  contentType: string;
+  fileSize: number;
+  uploadStatus: string;
+  verificationStatus: string;
+  uploadedAt: string;
 }
 
 export function DocumentUploadBox({
@@ -40,6 +56,10 @@ export function DocumentUploadBox({
   document,
   onDocumentChange,
   error,
+  onUpload,
+  onDelete,
+  onDownload,
+  remoteDocument,
 }: DocumentUploadBoxProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -48,6 +68,7 @@ export function DocumentUploadBox({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [imageLoadError, setImageLoadError] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // Accessible keyboard dismissal for preview modal
   useEffect(() => {
@@ -61,38 +82,49 @@ export function DocumentUploadBox({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showPreviewModal]);
 
-  const handleFileProcess = (file: File) => {
+  const handleFileProcess = async (file: File) => {
     setUploadError(null);
-    const validation = validateUploadedFile(file);
+    const validation = onUpload ? validateKybFile(file) : validateUploadedFile(file);
 
     if (!validation.isValid) {
       setUploadError(validation.error || "File invalid");
       return;
     }
 
-    // Simulate upload progress
-    setIsUploading(true);
-    setUploadProgress(15);
+    if (onUpload) {
+      const signature = await validateFileSignature(file);
+      if (!signature.isValid) {
+        setUploadError(signature.error || "Invalid file contents.");
+        return;
+      }
+    }
 
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(interval);
-          setTimeout(() => {
-            // Revoke any prior uploaded document blob URL before replacing
-            if (document?.fileUrl) {
-              revokeDocumentBlobUrl(document.fileUrl);
-            }
-            const uploadedDoc = createMockUploadedDoc(file, documentType);
-            onDocumentChange(uploadedDoc);
-            setIsUploading(false);
-            setUploadProgress(100);
-          }, 300);
-          return 95;
+    setIsUploading(true);
+    setSelectedFile(file);
+    setUploadProgress(0);
+    try {
+      if (onUpload) {
+        await onUpload(documentType, file, setUploadProgress);
+        setUploadProgress(100);
+        setUploadError(null);
+      } else {
+        // Preserve the existing Step 5 local upload behavior. Step 6 always
+        // supplies the server upload callback.
+        for (const progress of [20, 45, 70, 90]) {
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+          setUploadProgress(progress);
         }
-        return prev + 25;
-      });
-    }, 150);
+        if (document?.fileUrl) revokeDocumentBlobUrl(document.fileUrl);
+        onDocumentChange(createMockUploadedDoc(file, documentType));
+        setSelectedFile(null);
+        setUploadProgress(100);
+      }
+    } catch (uploadFailure) {
+      setSelectedFile(null);
+      setUploadError(uploadFailure instanceof Error ? uploadFailure.message : "Unable to upload document. Please try again.");
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -111,19 +143,31 @@ export function DocumentUploadBox({
     }
   };
 
-  const handleRemove = () => {
-    if (document?.fileUrl) {
-      revokeDocumentBlobUrl(document.fileUrl);
+  const handleRemove = async () => {
+    if (remoteDocument && onDelete) {
+      if (!window.confirm(`Delete ${remoteDocument.originalFilename}? This action cannot be undone.`)) return;
+      try { await onDelete(remoteDocument.id); }
+      catch {
+        setUploadError("Unable to delete this document. Please try again.");
+      }
+      return;
     }
-    onDocumentChange(undefined);
-    setUploadProgress(0);
-    setUploadError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    if (!onDelete) {
+      if (document?.fileUrl) revokeDocumentBlobUrl(document.fileUrl);
+      onDocumentChange(undefined);
+      setUploadProgress(0);
+      setUploadError(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
     }
+    // Step 6 actions require a numeric server document ID and are handled above.
+    setUploadError("The saved document is still loading. Please retry in a moment.");
   };
 
-  const isImageFile = document?.type?.startsWith("image/");
+  const displayedName = remoteDocument?.originalFilename || document?.name || selectedFile?.name;
+  const displayedSize = remoteDocument?.fileSize ?? document?.size ?? selectedFile?.size;
+  const displayedType = remoteDocument?.contentType || document?.type || selectedFile?.type || "application/octet-stream";
+  const isImageFile = displayedType.startsWith("image/");
 
   return (
     <div className="flex flex-col space-y-2">
@@ -132,10 +176,10 @@ export function DocumentUploadBox({
         <label className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-snug">
           {label} {required && <span className="text-destructive font-bold">*</span>}
         </label>
-        {document && (
+        {(remoteDocument || document || selectedFile) && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full shrink-0">
             <CheckCircle2 className="size-3" />
-            Uploaded
+            {remoteDocument?.uploadStatus === "UPLOADED" || document ? "Uploaded" : "Upload accepted"}
           </span>
         )}
       </div>
@@ -159,17 +203,17 @@ export function DocumentUploadBox({
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-foreground flex items-center gap-2 truncate">
               <RefreshCw className="size-3.5 animate-spin text-primary shrink-0" />
-              Uploading document...
+              Uploading {selectedFile?.name || "document"} ({formatFileSize(selectedFile?.size || 0)})…
             </span>
             <span className="font-semibold text-primary shrink-0">{uploadProgress}%</span>
           </div>
           <Progress value={uploadProgress} className="h-1.5" />
         </div>
-      ) : document ? (
+      ) : remoteDocument || document || selectedFile ? (
         /* Document Preview: Uniform h-[96px] */
         <div className="h-[96px] w-full flex items-center justify-between rounded-lg border border-border bg-card p-3 hover:border-primary/40 transition-colors">
           <div className="flex items-center gap-3 overflow-hidden min-w-0">
-            {isImageFile && document.fileUrl ? (
+            {isImageFile && document?.fileUrl ? (
               <button
                 type="button"
                 onClick={() => {
@@ -182,7 +226,7 @@ export function DocumentUploadBox({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={document.fileUrl}
-                  alt={document.name}
+                  alt={displayedName || label}
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = "none";
                   }}
@@ -200,23 +244,39 @@ export function DocumentUploadBox({
             )}
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs sm:text-sm font-medium text-foreground" title={document.name}>
-                {document.name}
+              <p className="truncate text-xs sm:text-sm font-medium text-foreground" title={displayedName}>
+                {displayedName}
               </p>
               <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                <span>{formatFileSize(document.size)}</span>
+                <span>{formatFileSize(displayedSize || 0)}</span>
                 <span>•</span>
                 <span className="uppercase text-[10px] tracking-wider font-mono">
-                  {document.type.split("/")[1] || "FILE"}
+                  {displayedType.split("/")[1] || "FILE"}
                 </span>
                 <span>•</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">Ready</span>
+                {remoteDocument?.verificationStatus === "UNAVAILABLE" ? (
+                  <span>Verification unavailable</span>
+                ) : (
+                  <span>{remoteDocument?.uploadStatus || "Ready"}</span>
+                )}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 ml-2">
-            {isImageFile && document.fileUrl && (
+            {remoteDocument && onDownload && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => onDownload(remoteDocument).catch(() => setUploadError("Unable to download this document."))}
+                className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Eye className="size-3.5 mr-1" />
+                <span className="hidden sm:inline">View</span>
+              </Button>
+            )}
+            {isImageFile && document?.fileUrl && (
               <Button
                 type="button"
                 variant="ghost"
@@ -229,7 +289,7 @@ export function DocumentUploadBox({
                 <span className="hidden sm:inline">Preview</span>
               </Button>
             )}
-            <Button
+            {remoteDocument && onDelete && <Button
               type="button"
               variant="outline"
               size="xs"
@@ -237,17 +297,17 @@ export function DocumentUploadBox({
               className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               Replace
-            </Button>
-            <Button
+            </Button>}
+            {(remoteDocument || document) && <Button
               type="button"
               variant="ghost"
               size="xs"
               onClick={handleRemove}
               className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-              title="Remove document"
+              title="Delete document"
             >
               <Trash2 className="size-3.5" />
-            </Button>
+            </Button>}
           </div>
         </div>
       ) : (

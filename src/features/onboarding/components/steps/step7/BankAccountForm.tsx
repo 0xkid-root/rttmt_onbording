@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useId } from "react";
-import { Landmark, CheckCircle2, RefreshCw, Eye, EyeOff } from "lucide-react";
+import { Landmark, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -12,32 +12,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Step7BankAccountData } from "../../../types";
+import type { Step7BankAccountData } from "../../../types";
 
 interface BankAccountFormProps {
   data: Step7BankAccountData;
   updateStepData: (stepKey: "step7", data: Partial<Step7BankAccountData>) => void;
+  accountNumber: string;
+  confirmAccountNumber: string;
+  onAccountNumberChange: (value: string) => void;
+  onConfirmAccountNumberChange: (value: string) => void;
   stepErrors: Record<string, string>;
   legalEntityName: string;
-  isProprietor: boolean;
   isAccountMatch: boolean;
-  isLookingUpIfsc: boolean;
-  ifscLookupError: string | null;
-  handleIfscChange: (raw: string) => void;
-  invalidateVerification: () => void;
+  disabled: boolean;
 }
 
 export function BankAccountForm({
   data,
   updateStepData,
+  accountNumber,
+  confirmAccountNumber,
+  onAccountNumberChange,
+  onConfirmAccountNumberChange,
   stepErrors,
   legalEntityName,
-  isProprietor,
   isAccountMatch,
-  isLookingUpIfsc,
-  ifscLookupError,
-  handleIfscChange,
-  invalidateVerification,
+  disabled,
 }: BankAccountFormProps) {
   // Masking toggles for input visibility
   const [showAccountNumber, setShowAccountNumber] = useState(false);
@@ -67,12 +67,9 @@ export function BankAccountForm({
         <Input
           id="accountHolderName"
           value={data.accountHolderName}
-          onChange={(e) => {
-            invalidateVerification();
-            updateStepData("step7", {
-              accountHolderName: e.target.value,
-            });
-          }}
+          maxLength={255}
+          disabled={disabled}
+          onChange={(e) => updateStepData("step7", { accountHolderName: e.target.value })}
           placeholder={legalEntityName || "Legal Name as on Bank Records"}
           aria-invalid={Boolean(stepErrors["accountHolderName"])}
           aria-describedby={
@@ -103,13 +100,11 @@ export function BankAccountForm({
               id="accountNumber"
               type={showAccountNumber ? "text" : "password"}
               maxLength={18}
-              value={data.accountNumber}
-              onChange={(e) => {
-                invalidateVerification();
-                updateStepData("step7", {
-                  accountNumber: e.target.value.replace(/[^0-9]/g, ""),
-                });
-              }}
+              inputMode="numeric"
+              autoComplete="off"
+              disabled={disabled}
+              value={accountNumber}
+              onChange={(e) => onAccountNumberChange(e.target.value.replace(/[^0-9]/g, ""))}
               placeholder="Enter 9 to 18-digit account number"
               className="font-mono text-sm tracking-wider pr-10"
               aria-invalid={Boolean(stepErrors["accountNumber"])}
@@ -155,18 +150,16 @@ export function BankAccountForm({
               id="confirmAccountNumber"
               type={showConfirmAccountNumber ? "text" : "password"}
               maxLength={18}
-              value={data.confirmAccountNumber}
-              onChange={(e) => {
-                invalidateVerification();
-                updateStepData("step7", {
-                  confirmAccountNumber: e.target.value.replace(/[^0-9]/g, ""),
-                });
-              }}
+              inputMode="numeric"
+              autoComplete="off"
+              disabled={disabled}
+              value={confirmAccountNumber}
+              onChange={(e) => onConfirmAccountNumberChange(e.target.value.replace(/[^0-9]/g, ""))}
               placeholder="Re-enter bank account number"
               className="font-mono text-sm tracking-wider pr-10"
               aria-invalid={Boolean(
                 stepErrors["confirmAccountNumber"] ||
-                  (data.confirmAccountNumber && !isAccountMatch)
+                  (confirmAccountNumber && !isAccountMatch)
               )}
               aria-describedby={
                 stepErrors["confirmAccountNumber"]
@@ -193,7 +186,7 @@ export function BankAccountForm({
               )}
             </Button>
           </div>
-          {data.confirmAccountNumber && !isAccountMatch && (
+          {confirmAccountNumber && !isAccountMatch && (
             <p role="alert" className="text-xs font-medium text-destructive">
               Bank account numbers do not match.
             </p>
@@ -214,41 +207,20 @@ export function BankAccountForm({
       <div className="grid gap-4 sm:grid-cols-3">
         {/* IFSC Code */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="ifscCode" className="text-xs sm:text-sm">
-              IFSC Code <span className="text-destructive">*</span>
-            </Label>
-            {isLookingUpIfsc && (
-              <span className="text-[11px] text-primary flex items-center gap-1 font-medium">
-                <RefreshCw className="size-3 animate-spin" /> Looking up...
-              </span>
-            )}
-          </div>
+          <Label htmlFor="ifscCode" className="text-xs sm:text-sm">
+            IFSC Code <span className="text-destructive">*</span>
+          </Label>
           <Input
             id="ifscCode"
             maxLength={11}
+            disabled={disabled}
             value={data.ifscCode}
-            onChange={(e) => handleIfscChange(e.target.value)}
+            onChange={(e) => updateStepData("step7", { ifscCode: e.target.value.toUpperCase().slice(0, 11) })}
             placeholder="e.g. HDFC0000001"
             className="font-mono text-sm uppercase tracking-wider"
-            aria-invalid={Boolean(stepErrors["ifscCode"] || ifscLookupError)}
-            aria-describedby={
-              stepErrors["ifscCode"]
-                ? "ifscCode-error"
-                : ifscLookupError
-                ? "ifscLookup-error"
-                : undefined
-            }
+            aria-invalid={Boolean(stepErrors["ifscCode"])}
+            aria-describedby={stepErrors["ifscCode"] ? "ifscCode-error" : undefined}
           />
-          {ifscLookupError && (
-            <p
-              id="ifscLookup-error"
-              role="alert"
-              className="text-[11px] text-amber-600 dark:text-amber-400"
-            >
-              {ifscLookupError}
-            </p>
-          )}
           {stepErrors["ifscCode"] && (
             <p
               id="ifscCode-error"
@@ -268,10 +240,9 @@ export function BankAccountForm({
           <Input
             id="bankName"
             value={data.bankName}
-            onChange={(e) => {
-              invalidateVerification();
-              updateStepData("step7", { bankName: e.target.value });
-            }}
+          maxLength={255}
+          disabled={disabled}
+          onChange={(e) => updateStepData("step7", { bankName: e.target.value })}
             placeholder="Resolved from IFSC or enter name"
             aria-invalid={Boolean(stepErrors["bankName"])}
             aria-describedby={
@@ -289,6 +260,18 @@ export function BankAccountForm({
           )}
         </div>
 
+        {/* Optional Branch Name */}
+        <div className="space-y-1.5">
+          <Label htmlFor="branchName" className="text-xs sm:text-sm">Branch Name</Label>
+          <Input
+            id="branchName"
+            value={data.branchName || ""}
+            disabled={disabled}
+            onChange={(e) => updateStepData("step7", { branchName: e.target.value })}
+            placeholder="Optional branch name"
+          />
+        </div>
+
         {/* Account Type */}
         <div className="space-y-1.5">
           <Label htmlFor={accountTypeSelectId} className="text-xs sm:text-sm">
@@ -296,9 +279,9 @@ export function BankAccountForm({
           </Label>
           <Select
             value={data.accountType}
+            disabled={disabled}
             onValueChange={(val) => {
               if (val) {
-                invalidateVerification();
                 updateStepData("step7", {
                   accountType: val as "CURRENT" | "SAVINGS",
                 });
@@ -310,11 +293,7 @@ export function BankAccountForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="CURRENT">Current Account (Standard)</SelectItem>
-              {isProprietor && (
-                <SelectItem value="SAVINGS">
-                  Savings Account (Proprietorship only)
-                </SelectItem>
-              )}
+              <SelectItem value="SAVINGS">Savings Account</SelectItem>
             </SelectContent>
           </Select>
         </div>

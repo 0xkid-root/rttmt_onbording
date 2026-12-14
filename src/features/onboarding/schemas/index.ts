@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { businessProfileSchema } from "../business-profile/schemas/businessProfileSchema";
-import { areRequiredKybDocsUploaded } from "../config/kybDocuments";
+import { beneficialOwnerSchema, step6KYBSchema } from "../kyb/schemas/kybSchema";
 import { INDIAN_STATES } from "../mocks/options";
+import { uploadedDocumentSchema } from "./uploadedDocumentSchema";
+import { settlementAccountSchema as step7BankAccountSchema } from "../settlement-account/schemas/settlementAccountSchema";
+
+export { beneficialOwnerSchema, step6KYBSchema, step7BankAccountSchema, uploadedDocumentSchema };
 import {
   validateAndNormalizeWebUrl,
   isOfficialCompanyEmail,
@@ -10,21 +14,7 @@ import {
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
-const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
-
-// Document schema
-export const uploadedDocumentSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  size: z.number(),
-  type: z.string(),
-  uploadedAt: z.string(),
-  status: z.enum(["NOT_STARTED", "PENDING", "VERIFIED", "FAILED"]),
-  documentType: z.string(),
-  fileUrl: z.string().optional(),
-  error: z.string().optional(),
-});
 
 // Step 1: Account Verification Schema
 export const step1AccountSchema = z
@@ -463,131 +453,6 @@ export const step5KYCSchema = z
         message: "Signatory PAN Card copy upload is required",
       });
     }
-  });
-
-// Step 6: KYB Schema
-export const beneficialOwnerSchema = z.object({
-  id: z.string().optional(),
-  name: z.string().trim().min(2, "Beneficial owner full name is required"),
-  pan: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(PAN_REGEX, "Enter valid 10-character PAN (e.g., BKNPR4821E)"),
-  percentageHolding: z
-    .number()
-    .min(1, "Holding percentage must be at least 1%")
-    .max(100, "Holding percentage cannot exceed 100%"),
-  isPep: z.boolean(),
-});
-
-export const step6KYBSchema = z
-  .object({
-    entityType: z.enum([
-      "SOLE_PROPRIETORSHIP",
-      "PRIVATE_LIMITED",
-      "PUBLIC_LIMITED",
-      "LLP",
-      "PARTNERSHIP",
-      "TRUST_NGO",
-    ]),
-    hasGstRegistration: z.boolean().optional(),
-    businessRegistrationDoc: uploadedDocumentSchema.optional(),
-    constitutionalDoc: uploadedDocumentSchema.optional(),
-    boardResolutionDoc: uploadedDocumentSchema.optional(),
-    companyPanDoc: uploadedDocumentSchema.optional(),
-    gstCertificateDoc: uploadedDocumentSchema.optional(),
-    isGstExempt: z.boolean().optional(),
-    beneficialOwners: z.array(beneficialOwnerSchema),
-    hasNoUboDeclaration: z.boolean(),
-    isKybVerified: z.boolean().refine((val) => val === true, {
-      message: "Please complete simulated KYB document check before proceeding",
-    }),
-    kybVerificationStatus: z
-      .enum(["NOT_STARTED", "PENDING", "VERIFIED", "FAILED"])
-      .optional(),
-    kybVerificationNotes: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    // 1. Validate required documents using centralized kybDocuments configuration
-    const docCheck = areRequiredKybDocsUploaded(
-      data,
-      Boolean(data.hasGstRegistration),
-      Boolean(data.isGstExempt)
-    );
-
-    for (let i = 0; i < docCheck.missingFields.length; i++) {
-      const missingField = docCheck.missingFields[i];
-      const missingLabel = docCheck.missingLabels[i] || "Statutory document";
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [missingField],
-        message: `${missingLabel} is required`,
-      });
-    }
-
-    // 2. Beneficial ownership check (not applicable for Sole Proprietorship)
-    if (data.entityType !== "SOLE_PROPRIETORSHIP") {
-      if (!data.hasNoUboDeclaration && data.beneficialOwners.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["hasNoUboDeclaration"],
-          message: "Add at least one beneficial owner or check the widely held declaration",
-        });
-      }
-
-      if (data.hasNoUboDeclaration && data.beneficialOwners.length > 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["hasNoUboDeclaration"],
-          message: "Beneficial owners list must be empty when widely held declaration is selected",
-        });
-      }
-
-      if (!data.hasNoUboDeclaration && data.beneficialOwners.length > 0) {
-        const totalHolding = data.beneficialOwners.reduce(
-          (sum, o) => sum + (o.percentageHolding || 0),
-          0
-        );
-        if (totalHolding > 100) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["beneficialOwners"],
-            message: `Total beneficial ownership cannot exceed 100% (currently ${totalHolding}%)`,
-          });
-        }
-      }
-    }
-  });
-
-// Step 7: Settlement Bank Account Schema
-export const step7BankAccountSchema = z
-  .object({
-    accountHolderName: z
-      .string()
-      .trim()
-      .min(3, "Bank account holder name is required"),
-    accountNumber: z
-      .string()
-      .trim()
-      .regex(/^\d{9,18}$/, "Bank account number must be between 9 and 18 digits"),
-    confirmAccountNumber: z.string().trim().min(1, "Confirm your account number"),
-    ifscCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(IFSC_REGEX, "Enter a valid 11-character IFSC code (e.g., HDFC0000001)"),
-    accountType: z.enum(["CURRENT", "SAVINGS"]),
-    bankName: z.string().trim().min(1, "Bank name is required"),
-    branchName: z.string().trim().min(1, "Branch name is required"),
-    pennyDropConsent: z.boolean().optional(),
-    isBankVerified: z.boolean().refine((val) => val === true, {
-      message: "Please complete simulated bank account verification before proceeding",
-    }),
-  })
-  .refine((data) => data.accountNumber === data.confirmAccountNumber, {
-    message: "Bank account numbers do not match",
-    path: ["confirmAccountNumber"],
   });
 
 // Step 8: Compliance & Declarations Schema

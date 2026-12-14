@@ -58,6 +58,12 @@ function sanitizeForStorage(data: OnboardingFormData): OnboardingFormData {
   }
 
   if (cloned.step6) {
+    // Personal PAN is required only while the user is editing Step 6 and must
+    // never be persisted in browser storage or an offline submission draft.
+    cloned.step6.beneficialOwners = cloned.step6.beneficialOwners.map((owner) => ({
+      ...owner,
+      pan: "",
+    }));
     if (cloned.step6.businessRegistrationDoc) {
       cloned.step6.businessRegistrationDoc = sanitizeDocumentForStorage(cloned.step6.businessRegistrationDoc);
     }
@@ -73,6 +79,17 @@ function sanitizeForStorage(data: OnboardingFormData): OnboardingFormData {
     if (cloned.step6.gstCertificateDoc) {
       cloned.step6.gstCertificateDoc = sanitizeDocumentForStorage(cloned.step6.gstCertificateDoc);
     }
+  }
+
+  if (cloned.step7) {
+    // The full account and confirmation values remain in local component state only.
+    cloned.step7.accountNumber = "";
+    cloned.step7.confirmAccountNumber = "";
+    cloned.step7.isBankVerified = false;
+    cloned.step7.accountNumberMasked =
+      cloned.step7.accountNumberMasked && /^(?:\*{4}|•{4,}|x{4,})\d{4}$/i.test(cloned.step7.accountNumberMasked)
+        ? cloned.step7.accountNumberMasked
+        : undefined;
   }
 
   return cloned;
@@ -170,10 +187,15 @@ export function loadDraftFromStorage(): {
       step8: migratedStep8,
     };
 
-    return {
-      formData: sanitizeForStorage(merged),
-      currentStep: parsed.currentStep || 1,
-    };
+    const sanitizedFormData = sanitizeForStorage(merged);
+    const currentStep = parsed.currentStep || 1;
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+      formData: sanitizedFormData,
+      currentStep,
+      lastUpdated: parsed.lastUpdated || new Date().toISOString(),
+    } satisfies StoredDraftPayload));
+    localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    return { formData: sanitizedFormData, currentStep };
   } catch (err) {
     console.warn("Failed to parse stored draft from localStorage:", err);
     return null;
@@ -275,7 +297,13 @@ export function getSubmittedApplication(): ApplicationSubmissionRecord | null {
     ) {
       return null;
     }
-    return parsed as ApplicationSubmissionRecord;
+    const sanitized: ApplicationSubmissionRecord = {
+      ...parsed,
+      formData: sanitizeForStorage(parsed.formData as OnboardingFormData),
+    } as ApplicationSubmissionRecord;
+    localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(sanitized));
+    localStorage.removeItem(LEGACY_SUBMISSION_STORAGE_KEY);
+    return sanitized;
   } catch (err) {
     console.warn("Failed to load submitted application:", err);
     return null;

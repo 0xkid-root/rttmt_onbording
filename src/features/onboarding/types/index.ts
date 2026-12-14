@@ -1,3 +1,6 @@
+import type { Step6KYBData } from "../kyb/types";
+export type { BeneficialOwner, Step6DocumentRequirement, Step6KYBData } from "../kyb/types";
+
 export type BusinessEntityType =
   | "SOLE_PROPRIETORSHIP"
   | "PRIVATE_LIMITED"
@@ -31,19 +34,6 @@ export interface UploadedDocument {
   documentType: string;
   fileUrl?: string;
   error?: string;
-}
-
-export interface BankVerificationResult {
-  isVerified: boolean;
-  isSimulated?: boolean;
-  bankName: string;
-  branchName: string;
-  city: string;
-  accountHolderNameMatch: boolean;
-  verifiedAt?: string;
-  pennyDropReference?: string;
-  accountNumberMasked?: string;
-  notes?: string;
 }
 
 // Step 1: Account Verification
@@ -164,43 +154,18 @@ export interface Step5KYCData {
   isKycVerified: boolean;
 }
 
-// Step 6: KYB (Entity-Specific Business Documents)
-export interface BeneficialOwner {
-  id?: string;
-  name: string;
-  pan: string;
-  percentageHolding: number;
-  isPep: boolean; // Politically exposed person
-}
-
-export interface Step6KYBData {
-  entityType: BusinessEntityType;
-  hasGstRegistration?: boolean; // Synced from Step 3 GSTIN registration state
-  businessRegistrationDoc?: UploadedDocument; // COI / Shop Est / Partnership Deed
-  constitutionalDoc?: UploadedDocument; // MOA/AOA / LLP Agreement
-  boardResolutionDoc?: UploadedDocument; // Board resolution or authorization letter
-  companyPanDoc?: UploadedDocument;
-  gstCertificateDoc?: UploadedDocument;
-  isGstExempt?: boolean;
-  beneficialOwners: BeneficialOwner[];
-  hasNoUboDeclaration: boolean;
-  isKybVerified: boolean;
-  kybVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
-  kybVerificationNotes?: string;
-}
-
 // Step 7: Settlement Bank Account
 export interface Step7BankAccountData {
   accountHolderName: string;
+  /** Transient form-only values. Persistence sanitization always clears these. */
   accountNumber: string;
   confirmAccountNumber: string;
+  accountNumberMasked?: string;
   ifscCode: string;
   accountType: "CURRENT" | "SAVINGS";
   bankName: string;
   branchName: string;
   isBankVerified: boolean;
-  pennyDropConsent?: boolean;
-  bankVerificationDetails?: BankVerificationResult;
 }
 
 // Step 8: Compliance & Declarations

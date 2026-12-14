@@ -13,9 +13,9 @@ import {
   getEntityKybConfig,
   areRequiredKybDocsUploaded,
 } from "../config/kybDocuments";
-import { step6KYBSchema, beneficialOwnerSchema } from "../schemas";
+import { step6KYBSchema, beneficialOwnerSchema } from "../kyb/schemas/kybSchema";
 import { simulateKybVerification } from "../services/verificationService";
-import { Step6KYBData, BeneficialOwner } from "../types";
+import type { Step6KYBData, BeneficialOwner } from "../kyb/types";
 
 async function runTests() {
   console.log("🚀 Starting RTTMT Step 6 KYB Test Suite...\n");
@@ -34,7 +34,7 @@ async function runTests() {
     const llpConfig = getEntityKybConfig("LLP", true, false);
     assert.equal(llpConfig.uboThresholdPercent, 15, "LLP UBO threshold should be 15%");
     assert.equal(llpConfig.isUboApplicable, true, "LLP UBO must be applicable");
-    assert.ok(llpConfig.documents.some((d) => d.documentType === "LLP_AGREEMENT"), "LLP Agreement must be in config");
+    assert.ok(llpConfig.documents.some((d) => d.documentType === "COMPANY_MOA_AOA"), "LLP constitutional document must use a supported backend enum");
 
     // Partnership Firm
     const partConfig = getEntityKybConfig("PARTNERSHIP", true, false);
@@ -250,13 +250,13 @@ async function runTests() {
     });
     assert.equal(badPanResult.success, false, "Invalid PAN format must fail validation");
 
-    // Rejection 4: Unverified KYB
+    // Unverified KYB is not a frontend validation failure; verification is backend-owned.
     const unverifiedData = {
       ...validData,
       isKybVerified: false,
     };
     const unverifiedResult = step6KYBSchema.safeParse(unverifiedData);
-    assert.equal(unverifiedResult.success, false, "isKybVerified: false must fail validation");
+    assert.equal(unverifiedResult.success, true, "A complete declaration must not be marked verified by the frontend");
 
     console.log("  ✓ Schema validations, UBO thresholds, and holding limits verified.");
   }

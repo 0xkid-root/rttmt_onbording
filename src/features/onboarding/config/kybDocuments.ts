@@ -1,4 +1,5 @@
-import { BusinessEntityType, Step6KYBData } from "../types";
+import type { BusinessEntityType } from "../types";
+import type { Step6KYBData } from "../kyb/types";
 
 export type KybDocCategory = "registration" | "constitutional" | "tax";
 
@@ -10,7 +11,7 @@ export type KybDocumentField =
   | "gstCertificateDoc";
 
 export interface KybDocumentSpec {
-  field: KybDocumentField;
+  field?: KybDocumentField;
   category: KybDocCategory;
   label: string;
   sideBadge: string;
@@ -72,7 +73,7 @@ export function getEntityKybConfig(
             label: "Certificate of Incorporation (COI)",
             sideBadge: "MCA / ROC",
             required: true,
-            documentType: "COI",
+            documentType: "COMPANY_CERTIFICATE_OF_INCORPORATION",
           },
           // 2. Constitutional & Authorization
           {
@@ -81,7 +82,7 @@ export function getEntityKybConfig(
             label: "Memorandum & Articles (MOA / AOA)",
             sideBadge: "Statutory Charter",
             required: true,
-            documentType: "MOA_AOA",
+            documentType: "COMPANY_MOA_AOA",
           },
           {
             field: "boardResolutionDoc",
@@ -91,7 +92,7 @@ export function getEntityKybConfig(
               : "Board Resolution for Authorized Signatory",
             sideBadge: "Board Certified",
             required: true,
-            documentType: "BOARD_RESOLUTION",
+            documentType: "BOARD_RESOLUTION_AUTHORIZED_SIGNATORY",
           },
           // 3. Tax Documents
           {
@@ -110,7 +111,7 @@ export function getEntityKybConfig(
             required: isGstRequired,
             isConditional: true,
             conditionalNote: gstConditionalNote,
-            documentType: "GST_CERTIFICATE",
+            documentType: "COMPANY_GST_REGISTRATION",
           },
         ],
       };
@@ -132,7 +133,7 @@ export function getEntityKybConfig(
             label: "LLP Incorporation / Registration Certificate",
             sideBadge: "MCA / ROC",
             required: true,
-            documentType: "LLP_COI",
+            documentType: "COMPANY_CERTIFICATE_OF_INCORPORATION",
           },
           // 2. Constitutional & Authorization
           {
@@ -141,7 +142,7 @@ export function getEntityKybConfig(
             label: "Registered LLP Agreement & Amendments",
             sideBadge: "LLP Agreement",
             required: true,
-            documentType: "LLP_AGREEMENT",
+            documentType: "COMPANY_MOA_AOA",
           },
           {
             field: "boardResolutionDoc",
@@ -149,7 +150,7 @@ export function getEntityKybConfig(
             label: "Designated Partners Authorization Resolution",
             sideBadge: "Partner Authority",
             required: true,
-            documentType: "LLP_AUTHORIZATION",
+            documentType: "BOARD_RESOLUTION_AUTHORIZED_SIGNATORY",
           },
           // 3. Tax Documents
           {
@@ -158,7 +159,7 @@ export function getEntityKybConfig(
             label: "LLP Permanent Account Number (PAN) Card",
             sideBadge: "LLP PAN",
             required: true,
-            documentType: "LLP_PAN",
+            documentType: "COMPANY_PAN",
           },
           {
             field: "gstCertificateDoc",
@@ -168,7 +169,7 @@ export function getEntityKybConfig(
             required: isGstRequired,
             isConditional: true,
             conditionalNote: gstConditionalNote,
-            documentType: "GST_CERTIFICATE",
+            documentType: "COMPANY_GST_REGISTRATION",
           },
         ],
       };
@@ -189,7 +190,7 @@ export function getEntityKybConfig(
             label: "Registrar of Firms (RoF) Certificate / Trade Registry",
             sideBadge: "RoF Registry",
             required: true,
-            documentType: "ROF_CERTIFICATE",
+            documentType: "COMPANY_CERTIFICATE_OF_INCORPORATION",
           },
           // 2. Constitutional & Authorization
           {
@@ -198,7 +199,7 @@ export function getEntityKybConfig(
             label: "Registered Partnership Deed",
             sideBadge: "Firm Deed",
             required: true,
-            documentType: "PARTNERSHIP_DEED",
+            documentType: "COMPANY_MOA_AOA",
           },
           {
             field: "boardResolutionDoc",
@@ -206,7 +207,7 @@ export function getEntityKybConfig(
             label: "Partners Authority Letter / Power of Attorney",
             sideBadge: "Partner Authority",
             required: true,
-            documentType: "PARTNERSHIP_AUTHORIZATION",
+            documentType: "BOARD_RESOLUTION_AUTHORIZED_SIGNATORY",
           },
           // 3. Tax Documents
           {
@@ -215,7 +216,7 @@ export function getEntityKybConfig(
             label: "Partnership Firm PAN Card Copy",
             sideBadge: "Firm PAN",
             required: true,
-            documentType: "FIRM_PAN",
+            documentType: "COMPANY_PAN",
           },
           {
             field: "gstCertificateDoc",
@@ -225,7 +226,7 @@ export function getEntityKybConfig(
             required: isGstRequired,
             isConditional: true,
             conditionalNote: gstConditionalNote,
-            documentType: "GST_CERTIFICATE",
+            documentType: "COMPANY_GST_REGISTRATION",
           },
         ],
       };
@@ -246,7 +247,7 @@ export function getEntityKybConfig(
             label: "MSME Udyam Registration or Shop & Establishment License",
             sideBadge: "Trade License / Udyam",
             required: true,
-            documentType: "PROPRIETORSHIP_REG_DOC",
+            documentType: "COMPANY_CERTIFICATE_OF_INCORPORATION",
           },
           // 2. Authorization / Authority Declaration
           {
@@ -255,7 +256,7 @@ export function getEntityKybConfig(
             label: "Proprietor Business Existence Declaration",
             sideBadge: "Proprietor Letterhead",
             required: true,
-            documentType: "PROPRIETOR_DECLARATION",
+            documentType: "BOARD_RESOLUTION_AUTHORIZED_SIGNATORY",
           },
           // 3. Tax Documents (No separate company PAN — uses Personal PAN; GST conditional)
           {
@@ -266,7 +267,7 @@ export function getEntityKybConfig(
             required: isGstRequired,
             isConditional: true,
             conditionalNote: gstConditionalNote,
-            documentType: "GST_CERTIFICATE",
+            documentType: "COMPANY_GST_REGISTRATION",
           },
         ],
       };
@@ -288,7 +289,7 @@ export function getEntityKybConfig(
             label: "Registered Trust Deed / Society Registration Certificate",
             sideBadge: "Charity Commissioner",
             required: true,
-            documentType: "TRUST_DEED_OR_REG",
+            documentType: "COMPANY_CERTIFICATE_OF_INCORPORATION",
           },
           // 2. Constitutional & Authorization
           {
@@ -297,7 +298,7 @@ export function getEntityKybConfig(
             label: "Trust Bylaws / Society Rules & Regulations",
             sideBadge: "Bylaws",
             required: true,
-            documentType: "TRUST_BYLAWS",
+            documentType: "COMPANY_MOA_AOA",
           },
           {
             field: "boardResolutionDoc",
@@ -305,7 +306,7 @@ export function getEntityKybConfig(
             label: "Trustees Resolution for Authorized Signatory",
             sideBadge: "Trustee Authority",
             required: true,
-            documentType: "TRUSTEE_RESOLUTION",
+            documentType: "BOARD_RESOLUTION_AUTHORIZED_SIGNATORY",
           },
           // 3. Tax Documents
           {
@@ -314,7 +315,7 @@ export function getEntityKybConfig(
             label: "Entity PAN Card Copy",
             sideBadge: "Entity PAN",
             required: true,
-            documentType: "TRUST_PAN",
+            documentType: "COMPANY_PAN",
           },
           {
             field: "gstCertificateDoc",
@@ -324,7 +325,7 @@ export function getEntityKybConfig(
             required: false,
             isConditional: true,
             conditionalNote: "Optional if applicable.",
-            documentType: "TRUST_TAX_PROOF",
+            documentType: "COMPANY_GST_REGISTRATION",
           },
         ],
       };
@@ -375,11 +376,11 @@ export function areRequiredKybDocsUploaded(
   for (const doc of config.documents) {
     if (doc.required) {
       sections[doc.category].totalRequired++;
-      const isUploaded = Boolean(data[doc.field]?.id);
+      const isUploaded = Boolean(doc.field && data[doc.field]?.id);
       if (isUploaded) {
         sections[doc.category].uploadedRequired++;
       } else {
-        missingFields.push(doc.field);
+        if (doc.field) missingFields.push(doc.field);
         missingLabels.push(doc.label);
       }
     }

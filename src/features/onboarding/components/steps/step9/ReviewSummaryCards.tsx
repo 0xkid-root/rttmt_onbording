@@ -364,7 +364,7 @@ export function ReviewSummaryCards({
           <div>
             <span className="text-muted-foreground block text-[11px]">Account Number</span>
             <span className="font-mono font-semibold text-foreground">
-              {maskBankAccount(formData.step7.accountNumber) || "—"}
+              {formData.step7.accountNumberMasked || maskBankAccount(formData.step7.accountNumber) || "—"}
             </span>
           </div>
           <div>

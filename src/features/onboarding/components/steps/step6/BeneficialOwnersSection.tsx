@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useId } from "react";
-import { Users, Plus, Trash2, Info } from "lucide-react";
+import { Users, Plus, Trash2, Info, Save } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatPan } from "../../../utils/formatters";
-import { BeneficialOwner, CompanyDirectorRecord } from "../../../types";
+import type { BeneficialOwner } from "../../../kyb/types";
 import { EntityKybConfig } from "../../../config/kybDocuments";
 
 interface BeneficialOwnersSectionProps {
@@ -16,17 +16,20 @@ interface BeneficialOwnersSectionProps {
   hasNoUboDeclaration?: boolean;
   totalUboHolding: number;
   signatoryName?: string;
-  retrievedDirectors?: CompanyDirectorRecord[];
-  onImportDirector?: (director: CompanyDirectorRecord) => void;
   onAddOwner: () => void;
-  onRemoveOwner: (ownerId: string) => void;
+  onRemoveOwner: (ownerId: string | number) => void;
   onOwnerFieldChange: (
-    ownerId: string,
+    ownerId: string | number,
     field: keyof Omit<BeneficialOwner, "id">,
     value: string | number | boolean
   ) => void;
   onToggleNoUbo: (checked: boolean) => void;
   stepErrors: Record<string, string>;
+  onSaveOwner?: (owner: BeneficialOwner) => Promise<void>;
+  savingOwnerId?: string | null;
+  ubosLoading?: boolean;
+  ubosError?: string | null;
+  serverTotalHolding?: unknown;
 }
 
 export function BeneficialOwnersSection({
@@ -35,20 +38,18 @@ export function BeneficialOwnersSection({
   hasNoUboDeclaration = false,
   totalUboHolding,
   signatoryName,
-  retrievedDirectors,
-  onImportDirector,
   onAddOwner,
   onRemoveOwner,
   onOwnerFieldChange,
   onToggleNoUbo,
   stepErrors,
+  onSaveOwner,
+  savingOwnerId,
+  ubosLoading = false,
+  ubosError,
+  serverTotalHolding,
 }: BeneficialOwnersSectionProps) {
   const noUboCheckboxId = useId();
-
-  // Filter directors that haven't been added as UBOs yet
-  const availableDirectorsToImport = (retrievedDirectors || []).filter(
-    (dir) => !beneficialOwners.some((o) => o.name.toLowerCase() === dir.name.toLowerCase())
-  );
 
   return (
     <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
@@ -75,30 +76,11 @@ export function BeneficialOwnersSection({
         )}
       </div>
 
-      {/* Quick Import from MCA Registry Directors */}
-      {entityConfig.isUboApplicable && !hasNoUboDeclaration && availableDirectorsToImport.length > 0 && onImportDirector && (
-        <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-xs space-y-1.5">
-          <span className="font-semibold text-foreground block">
-            Add from MCA Registry Verified Directors (No manual DIN entry needed):
-          </span>
-          <div className="flex flex-wrap gap-2 pt-0.5">
-            {availableDirectorsToImport.map((dir, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onImportDirector(dir)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-background border border-border text-xs hover:border-primary hover:text-primary transition-colors text-foreground font-medium"
-              >
-                <Plus className="size-3 text-primary" />
-                <span>{dir.name}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">
-                  ({dir.designation || `DIN: ${dir.din}`})
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+      {entityConfig.isUboApplicable && !hasNoUboDeclaration && (
+        <p className="text-[11px] text-muted-foreground">MCA director linking is unavailable because Step 3 does not expose a backend director ID. Add owners manually.</p>
       )}
+      {ubosLoading && <p className="text-xs text-muted-foreground" role="status">Loading saved beneficial owners…</p>}
+      {ubosError && <p className="text-xs text-destructive" role="alert">{ubosError}</p>}
 
       {/* Sole Proprietorship Notice */}
       {!entityConfig.isUboApplicable ? (
@@ -187,6 +169,9 @@ export function BeneficialOwnersSection({
                       Total Holding: {totalUboHolding}%{" "}
                       {totalUboHolding > 100 && "(Exceeds 100% limit)"}
                     </span>
+                    {typeof serverTotalHolding === "number" && (
+                      <span className="ml-3 text-muted-foreground">Server total: {serverTotalHolding}%</span>
+                    )}
                   </div>
 
                   {beneficialOwners.map((owner, idx) => {
@@ -229,6 +214,7 @@ export function BeneficialOwnersSection({
                           <Label htmlFor={`owner-pan-${ownerKey}`} className="text-xs">
                             Personal PAN <span className="text-destructive">*</span>
                           </Label>
+                          {owner.panMasked && <p className="text-[10px] text-muted-foreground">Saved PAN: {owner.panMasked}. Re-enter PAN to edit this owner.</p>}
                           <Input
                             id={`owner-pan-${ownerKey}`}
                             maxLength={10}
@@ -240,7 +226,7 @@ export function BeneficialOwnersSection({
                                 formatPan(e.target.value)
                               )
                             }
-                            placeholder="BKNPR4821E"
+                            placeholder={owner.panMasked || "BKNPR4821E"}
                             className="h-8 text-xs font-mono uppercase"
                             aria-invalid={Boolean(panError)}
                           />
@@ -302,16 +288,31 @@ export function BeneficialOwnersSection({
                         </div>
 
                         <div className="sm:col-span-1 flex items-center justify-end pt-5 sm:pt-5">
+                          <div className="flex items-center gap-1">
+                          {onSaveOwner && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onSaveOwner(owner)}
+                            disabled={Boolean(savingOwnerId)}
+                            className="h-8 px-2 text-[11px]"
+                          >
+                            <Save className="size-3 mr-1" />
+                            {savingOwnerId === ownerKey ? "Saving…" : "Save"}
+                          </Button>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => onRemoveOwner(ownerKey)}
+                            onClick={() => onRemoveOwner(owner.id ?? ownerKey)}
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                             aria-label={`Remove beneficial owner ${owner.name || "entry"}`}
                           >
                             <Trash2 className="size-3.5" />
                           </Button>
+                          </div>
                         </div>
                       </div>
                     );

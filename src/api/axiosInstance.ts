@@ -114,6 +114,12 @@ axiosInstance.interceptors.request.use(async (config) => {
   // Exchange cookies only with the endpoints whose CORS policy allows it.
   config.withCredentials = matchesEndpoint(config.url, CREDENTIALED_ENDPOINTS);
 
+  // Axios must generate the multipart boundary for browser FormData uploads.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.delete("Content-Type");
+    config.headers.delete("content-type");
+  }
+
   // Only protected requests carry the in-memory access token.
   if (accessToken && !isRefreshExemptEndpoint(config.url)) {
     config.headers.Authorization = `Bearer ${accessToken}`;

@@ -34,9 +34,9 @@ export function ApplicantProfileSummary({
   const [isPanRevealed, setIsPanRevealed] = useState<boolean>(false);
 
   // Masked bank account
-  const maskedAccountNumber = maskBankAccount(
-    application.formData?.step7?.accountNumber
-  );
+  const maskedAccountNumber =
+    application.formData?.step7?.accountNumberMasked ||
+    maskBankAccount(application.formData?.step7?.accountNumber);
 
   // Masked PAN
   const rawPan =

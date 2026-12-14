@@ -26,8 +26,16 @@ import { OnboardingFormData, StepKey } from "../types";
 // Helper function modeling wizard step validation
 function validateStepHelper(
   formData: OnboardingFormData,
-  stepNumber: number
+  stepNumber: number,
+  reviewCompletedSteps: Set<number> = new Set()
 ): { isValid: boolean; errors: Record<string, string> } {
+  if (stepNumber === 7) {
+    const isValid = reviewCompletedSteps.has(7);
+    return {
+      isValid,
+      errors: isValid ? {} : { isBankVerified: "Complete backend Penny Drop verification" },
+    };
+  }
   const stepKey = `step${stepNumber}` as StepKey;
   const schema = stepSchemas[stepKey];
   const data = formData[stepKey];
@@ -89,7 +97,7 @@ function createSubmissionController(mockSubmitFn: (data: OnboardingFormData) => 
     try {
       // Validate all steps before submitting
       for (let i = 1; i <= 9; i++) {
-        const { isValid } = validateStepHelper(formData, i);
+        const { isValid } = validateStepHelper(formData, i, new Set([7]));
         if (!isValid) {
           return null;
         }

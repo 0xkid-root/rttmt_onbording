@@ -3,15 +3,18 @@
 import React from "react";
 import { Building2, FileText, CreditCard, CheckCircle2 } from "lucide-react";
 import { DocumentUploadBox } from "../../common/DocumentUploadBox";
-import { KybDocumentSpec, KybDocumentField } from "../../../config/kybDocuments";
-import { Step6KYBData, UploadedDocument } from "../../../types";
+import { KybDocumentSpec } from "../../../config/kybDocuments";
 import { GstExemptionDeclaration } from "./GstExemptionDeclaration";
+import type { DocumentResponse } from "../../../kyb/services/kybService";
+import { RemoteDocumentCardData } from "../../common/DocumentUploadBox";
 
 interface KybDocumentsSectionProps {
-  data: Step6KYBData;
   registrationDocs: KybDocumentSpec[];
   constitutionalDocs: KybDocumentSpec[];
   taxDocs: KybDocumentSpec[];
+  dynamicDocuments?: KybDocumentSpec[];
+  companySpecificDocumentFlagsApplicable?: boolean;
+  serverDocuments?: DocumentResponse[];
   docStatus: {
     isComplete: boolean;
     sections: {
@@ -23,26 +26,85 @@ interface KybDocumentsSectionProps {
   hasGstInStep3: boolean;
   isGstExempt: boolean;
   step3Gstin?: string;
-  onDocChange: (field: KybDocumentField, doc?: UploadedDocument) => void;
   onToggleGstExempt: (exempt: boolean) => void;
   stepErrors: Record<string, string>;
+  documentsLoading?: boolean;
+  requirementsLoading?: boolean;
+  documentsError?: string | null;
+  onUpload?: (documentType: string, file: File, onProgress: (progress: number) => void) => Promise<void>;
+  onDeleteDocument?: (documentId: number) => Promise<void>;
+  onDownloadDocument?: (document: RemoteDocumentCardData) => Promise<void>;
 }
 
 export function KybDocumentsSection({
-  data,
   registrationDocs,
   constitutionalDocs,
   taxDocs,
+  dynamicDocuments,
+  companySpecificDocumentFlagsApplicable = true,
+  serverDocuments = [],
   docStatus,
   hasGstInStep3,
   isGstExempt,
   step3Gstin,
-  onDocChange,
   onToggleGstExempt,
   stepErrors,
+  documentsLoading = false,
+  requirementsLoading = false,
+  documentsError,
+  onUpload,
+  onDeleteDocument,
+  onDownloadDocument,
 }: KybDocumentsSectionProps) {
+  const documentActions = { onUpload, onDelete: onDeleteDocument, onDownload: onDownloadDocument };
+  const remoteDocumentFor = (documentType: string) => serverDocuments.find((document) => document.documentType === documentType);
+  const dynamicMode = !companySpecificDocumentFlagsApplicable && Boolean(dynamicDocuments);
+  const renderDocument = (spec: KybDocumentSpec) => {
+    const remoteDocument = remoteDocumentFor(spec.documentType);
+    const cardDocument: RemoteDocumentCardData | undefined = remoteDocument ? {
+      id: remoteDocument.id,
+      originalFilename: remoteDocument.originalFilename,
+      contentType: remoteDocument.contentType,
+      fileSize: remoteDocument.fileSize,
+      uploadStatus: remoteDocument.uploadStatus,
+      verificationStatus: remoteDocument.verificationStatus,
+      uploadedAt: remoteDocument.uploadedAt,
+    } : undefined;
+    return (
+      <DocumentUploadBox
+        key={`${spec.documentType}-${spec.label}`}
+        label={spec.label}
+        sideBadge={spec.sideBadge}
+        required={spec.required}
+        documentType={spec.documentType}
+        document={undefined}
+        remoteDocument={cardDocument}
+        onDocumentChange={() => undefined}
+        error={spec.field ? stepErrors[spec.field] : undefined}
+        {...documentActions}
+      />
+    );
+  };
   return (
     <>
+      {documentsLoading && <p className="text-xs text-muted-foreground" role="status">Loading saved KYB documents…</p>}
+      {documentsError && <p className="text-xs text-destructive" role="alert">{documentsError}</p>}
+      {dynamicMode && (
+        <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="border-b border-border/60 pb-3">
+            <h3 className="text-sm font-semibold text-foreground">Documents required for this entity</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Requirements are supplied by the onboarding review.</p>
+          </div>
+          {dynamicDocuments?.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 items-stretch">{dynamicDocuments.map(renderDocument)}</div>
+          ) : requirementsLoading ? (
+            <p className="text-sm text-muted-foreground" role="status">Loading entity document requirements…</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">No document requirements were returned.</p>
+          )}
+        </div>
+      )}
+      {!dynamicMode && <>
       {/* SECTION 1: Business Registration Documents */}
       <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-border/60 pb-3">
@@ -65,18 +127,7 @@ export function KybDocumentsSection({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 items-stretch">
-          {registrationDocs.map((spec) => (
-            <DocumentUploadBox
-              key={spec.field}
-              label={spec.label}
-              sideBadge={spec.sideBadge}
-              required={spec.required}
-              documentType={spec.documentType}
-              document={data[spec.field]}
-              onDocumentChange={(doc) => onDocChange(spec.field, doc)}
-              error={stepErrors[spec.field]}
-            />
-          ))}
+          {registrationDocs.map(renderDocument)}
         </div>
       </div>
 
@@ -102,18 +153,7 @@ export function KybDocumentsSection({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 items-stretch">
-            {constitutionalDocs.map((spec) => (
-              <DocumentUploadBox
-                key={spec.field}
-                label={spec.label}
-                sideBadge={spec.sideBadge}
-                required={spec.required}
-                documentType={spec.documentType}
-                document={data[spec.field]}
-                onDocumentChange={(doc) => onDocChange(spec.field, doc)}
-                error={stepErrors[spec.field]}
-              />
-            ))}
+            {constitutionalDocs.map(renderDocument)}
           </div>
         </div>
       )}
@@ -150,21 +190,11 @@ export function KybDocumentsSection({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 items-stretch">
-            {taxDocs.map((spec) => (
-              <DocumentUploadBox
-                key={spec.field}
-                label={spec.label}
-                sideBadge={spec.sideBadge}
-                required={spec.required}
-                documentType={spec.documentType}
-                document={data[spec.field]}
-                onDocumentChange={(doc) => onDocChange(spec.field, doc)}
-                error={stepErrors[spec.field]}
-              />
-            ))}
+            {taxDocs.map(renderDocument)}
           </div>
         </div>
       )}
+      </>}
     </>
   );
 }
