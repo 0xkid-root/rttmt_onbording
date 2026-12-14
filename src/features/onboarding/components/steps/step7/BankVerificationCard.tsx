@@ -94,8 +94,12 @@ export function BankVerificationCard({
       {account && (
         <div className="space-y-3 rounded-md border border-border/70 bg-muted/20 p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium">Saved settlement account</p>
-            <VerificationBadge status={badgeStatus} label={readableStatus(verificationStatus)} size="sm" />
+            <p className="font-medium">{isSaving ? "Previously saved account details" : "Saved settlement account"}</p>
+            <VerificationBadge
+              status={badgeStatus}
+              label={isSaving ? "New submission pending" : readableStatus(verificationStatus)}
+              size="sm"
+            />
           </div>
           <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <p><span className="block text-muted-foreground">Account holder</span>{account.accountHolderName}</p>

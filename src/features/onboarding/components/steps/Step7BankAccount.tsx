@@ -8,7 +8,7 @@ import { BankAccountForm } from "./step7/BankAccountForm";
 import { BankVerificationCard } from "./step7/BankVerificationCard";
 import { useSettlementAccount } from "../../settlement-account/hooks/useSettlementAccount";
 import { settlementAccountSchema } from "../../settlement-account/schemas/settlementAccountSchema";
-import { isStep7Completed, safeSettlementErrorMessage, toStep7SafeFormData } from "../../settlement-account/services/settlementAccountService";
+import { isStep7CompletionAvailable, getStep7VerificationDisplayStatus, isSettlementSubmissionInFlight, safeSettlementErrorMessage, toStep7SafeFormData } from "../../settlement-account/services/settlementAccountService";
 import type { SettlementBankRequest } from "../../settlement-account/types";
 
 function getSchemaErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }): Record<string, string> {
@@ -52,13 +52,14 @@ export function Step7BankAccount() {
   }), [accountNumber, confirmAccountNumber, data.accountHolderName, data.accountType, data.bankName, data.branchName, data.ifscCode]);
   const accountLoading = settlement.account.isPending || settlement.account.isFetching;
   const canSubmit = !accountLoading && !settlement.account.isError;
-  const reviewComplete = !settlement.review.isError && isStep7Completed(settlement.review.data);
+  const reviewComplete = !settlement.isSaving && !settlement.review.isError
+    && isStep7CompletionAvailable(settlement.review.data, isSettlementSubmissionInFlight());
   const accountStatus = settlement.account.data?.verificationStatus;
-  const effectiveStatus = settlement.isSaving
-    ? "PENDING"
-    : attemptStatus === "FAILED" && accountStatus && accountStatus !== "VERIFIED"
-      ? accountStatus
-      : attemptStatus ?? accountStatus;
+  const effectiveStatus = getStep7VerificationDisplayStatus(
+    settlement.isSaving,
+    attemptStatus,
+    accountStatus
+  );
   const verificationBadgeStatus = effectiveStatus === "VERIFIED"
     ? "VERIFIED"
     : effectiveStatus === "PENDING"
@@ -75,6 +76,7 @@ export function Step7BankAccount() {
     }
     if (settlement.account.isLoading || settlement.account.isError) return;
     setValidationErrors({});
+    updateStepData("step7", { isBankVerified: false });
     setAttemptStatus("PENDING");
     try {
       const response = await settlement.saveAccount(parsed.data);
@@ -127,6 +129,7 @@ export function Step7BankAccount() {
       <div className="grid gap-6">
         <BankAccountForm
           data={dataForForm}
+          verificationStatus={effectiveStatus}
           updateStepData={updateStepData}
           accountNumber={accountNumber}
           confirmAccountNumber={confirmAccountNumber}

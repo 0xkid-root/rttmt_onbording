@@ -13,6 +13,8 @@ import { step7BankAccountSchema } from "../schemas";
 import {
   createSettlementAccount,
   createSingleSubmissionGuard,
+  isStep7CompletionAvailable,
+  getStep7VerificationDisplayStatus,
   getSettlementAccount,
   getSettlementReview,
   isSettlementSubmissionInFlight,
@@ -191,8 +193,15 @@ async function main() {
 
     const review = await getSettlementReview(reference);
     assert.equal(isStep7Completed(review), true);
+    assert.equal(isStep7CompletionAvailable(review, true), false, "A previously completed review is not presented as complete during a re-verification attempt");
+    assert.equal(isStep7CompletionAvailable(review, false), true);
     assert.equal(isStep7Completed({ ...review, currentStep: 8, stepProgress: [{ stepNumber: 7, stepStatus: "IN_PROGRESS" }] }), false, "Completion is not inferred from currentStep");
     assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...responseDto, verificationStatus: "FAILED" } } }), false, "A stale completed progress row cannot override a failed current verification status");
+    assert.equal(getStep7VerificationDisplayStatus(false, null, "VERIFIED"), "VERIFIED", "An existing saved account initially displays its backend status");
+    assert.equal(getStep7VerificationDisplayStatus(true, "PENDING", "VERIFIED"), "PENDING", "A new verification attempt supersedes the previous VERIFIED status while pending");
+    assert.equal(getStep7VerificationDisplayStatus(false, "VERIFIED", "FAILED"), "VERIFIED", "A successful latest response confirms re-verification");
+    assert.equal(getStep7VerificationDisplayStatus(false, "FAILED", "VERIFIED"), "FAILED", "A failed latest response cannot preserve the previous VERIFIED state");
+    assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...responseDto, verificationStatus: "FAILED" } } }), false, "A failed re-verification does not complete Step 7");
     const safeFormData = toStep7SafeFormData(responseDto);
     assert.equal(safeFormData.accountNumber, "");
     assert.equal(safeFormData.confirmAccountNumber, "");

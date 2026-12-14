@@ -13,9 +13,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Step7BankAccountData } from "../../../types";
+import type { BankVerificationStatus } from "../../../settlement-account/types";
 
 interface BankAccountFormProps {
   data: Step7BankAccountData;
+  verificationStatus: BankVerificationStatus | null;
   updateStepData: (stepKey: "step7", data: Partial<Step7BankAccountData>) => void;
   accountNumber: string;
   confirmAccountNumber: string;
@@ -29,6 +31,7 @@ interface BankAccountFormProps {
 
 export function BankAccountForm({
   data,
+  verificationStatus,
   updateStepData,
   accountNumber,
   confirmAccountNumber,
@@ -51,10 +54,20 @@ export function BankAccountForm({
           <Landmark className="size-4 text-primary" />
           Primary Settlement Bank Details
         </h3>
-        {data.isBankVerified && (
+        {verificationStatus === "VERIFIED" && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full shrink-0">
             <CheckCircle2 className="size-3" />
             Verified
+          </span>
+        )}
+        {verificationStatus === "PENDING" && (
+          <span role="status" className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full shrink-0">
+            Verification pending
+          </span>
+        )}
+        {(verificationStatus === "FAILED" || verificationStatus === "NAME_MISMATCH" || verificationStatus === "UNAVAILABLE") && (
+          <span role="status" className="inline-flex items-center gap-1 text-[11px] font-medium text-destructive bg-destructive/10 border border-destructive/20 px-2.5 py-0.5 rounded-full shrink-0">
+            Verification failed
           </span>
         )}
       </div>

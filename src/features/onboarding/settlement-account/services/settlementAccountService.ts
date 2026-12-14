@@ -53,6 +53,22 @@ export function isStep7Completed(review: SettlementReviewResponse | undefined): 
   return progressCompleted && review?.sections.settlementBank?.verificationStatus === "VERIFIED";
 }
 
+export function isStep7CompletionAvailable(
+  review: SettlementReviewResponse | undefined,
+  verificationInFlight: boolean
+): boolean {
+  return !verificationInFlight && isStep7Completed(review);
+}
+
+export function getStep7VerificationDisplayStatus(
+  isSaving: boolean,
+  latestAttemptStatus: string | null,
+  savedStatus: string | null | undefined
+): string {
+  if (isSaving) return "PENDING";
+  return latestAttemptStatus ?? savedStatus ?? "NOT_STARTED";
+}
+
 export function toStep7SafeFormData(response: SettlementBankResponse): Partial<Step7BankAccountData> {
   return {
     accountHolderName: response.accountHolderName,

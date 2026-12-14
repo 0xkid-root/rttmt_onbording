@@ -24,7 +24,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { setApplicationProgress } from "@/store/slices/onboardingSlice";
 import { isStep6Completed } from "../kyb/services/kybService";
 import { useStep6Review } from "../kyb/hooks/useKybIntegration";
-import { isSettlementSubmissionInFlight, isStep7Completed } from "../settlement-account/services/settlementAccountService";
+import { isSettlementSubmissionInFlight, isStep7CompletionAvailable, isStep7Completed } from "../settlement-account/services/settlementAccountService";
 import { useSettlementAccountReview } from "../settlement-account/hooks/useSettlementAccount";
 
 export interface WizardHookReturn {
@@ -141,7 +141,10 @@ export function useOnboardingWizard(): WizardHookReturn {
   const validateStep = useCallback(
     (stepNumber: number) => {
       if (stepNumber === 7) {
-        const complete = !step7Review.isError && isStep7Completed(step7Review.data);
+        const complete = !step7Review.isError && isStep7CompletionAvailable(
+          step7Review.data,
+          isSettlementSubmissionInFlight()
+        );
         return {
           isValid: complete,
           errors: complete ? {} : { isBankVerified: "Complete Penny Drop verification to finish Step 7" },
@@ -194,7 +197,7 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
     if (isStep6Completed(step6Review.data)) set.add(6);
-    if (isStep7Completed(step7Review.data)) set.add(7);
+    if (isStep7CompletionAvailable(step7Review.data, isSettlementSubmissionInFlight())) set.add(7);
     return set;
   }, [step6Review.data, step7Review.data, validateStep]);
 

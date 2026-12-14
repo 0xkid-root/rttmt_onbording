@@ -14,19 +14,25 @@ import { VerificationBadge } from "../../common/VerificationBadge";
 import {
   formatCurrencyINR,
   maskPan,
-  maskBankAccount,
   formatGstinDisplay,
 } from "../../../utils/formatters";
 import { OnboardingFormData } from "../../../types";
+import type { SettlementBankSummary } from "../../../settlement-account/services/settlementBankSummary";
 
 interface ReviewSummaryCardsProps {
   formData: OnboardingFormData;
   goToStep: (stepNumber: number) => void;
+  settlementBank: SettlementBankSummary | null;
+  settlementBankReviewLoading: boolean;
+  settlementBankReviewError: boolean;
 }
 
 export function ReviewSummaryCards({
   formData,
   goToStep,
+  settlementBank,
+  settlementBankReviewLoading,
+  settlementBankReviewError,
 }: ReviewSummaryCardsProps) {
   const [showPan, setShowPan] = useState(false);
 
@@ -355,27 +361,27 @@ export function ReviewSummaryCards({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
             <span className="text-muted-foreground block text-[11px]">Bank Name</span>
-            <span className="font-medium text-foreground">{formData.step7.bankName || "—"}</span>
+            <span className="font-medium text-foreground">{settlementBankReviewLoading ? "Loading…" : settlementBankReviewError ? "Unavailable" : settlementBank?.bankName || "—"}</span>
           </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">Account Type</span>
-            <span className="font-medium text-foreground">{formData.step7.accountType}</span>
+            <span className="font-medium text-foreground">{settlementBank?.accountType || "—"}</span>
           </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">Account Number</span>
             <span className="font-mono font-semibold text-foreground">
-              {formData.step7.accountNumberMasked || maskBankAccount(formData.step7.accountNumber) || "—"}
+              {settlementBank?.accountNumberMasked || (settlementBankReviewLoading ? "Loading…" : settlementBankReviewError ? "Unavailable" : "—")}
             </span>
           </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">IFSC Code</span>
             <span className="font-mono font-semibold text-foreground">
-              {formData.step7.ifscCode || "—"}
+              {settlementBank?.ifsc || "—"}
             </span>
           </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">Bank Status</span>
-            <VerificationBadge status={formData.step7.isBankVerified} size="sm" />
+            <VerificationBadge status={settlementBank?.isVerified ?? false} size="sm" />
           </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">PEP Declaration</span>
