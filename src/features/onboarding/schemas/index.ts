@@ -184,7 +184,7 @@ export const step3CompanyDetailsSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["gstin"],
-          message: `GSTIN characters 3–12 (${embeddedPan}) must match entered PAN (${data.panNumber})`,
+          message: `GSTIN characters 3ΓÇô12 (${embeddedPan}) must match entered PAN (${data.panNumber})`,
         });
       }
     }

@@ -39,4 +39,14 @@ export const API_ENDPOINTS = {
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/kyb/no-single-individual`,
   onboardingReview: (onboardingReference: string) =>
     `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/review`,
+  compliance: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/compliance`,
+  onboardingSubmit: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/submit`,
+  signatory: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/signatory`,
+  signatoryAadhaarStart: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/signatory/aadhaar/digilocker/start`,
+  signatoryAadhaarCheck: (onboardingReference: string) =>
+    `/api/v1/onboarding/${encodeURIComponent(onboardingReference)}/signatory/aadhaar/digilocker/check`,
 } as const;

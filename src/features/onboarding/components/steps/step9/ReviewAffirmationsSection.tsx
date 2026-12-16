@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Step9ReviewData } from "../../../types";
+import { isSubmissionGatingSatisfied } from "../../../review/services/reviewService";
 
 interface ReviewAffirmationsSectionProps {
   data: Step9ReviewData;
@@ -13,6 +14,10 @@ interface ReviewAffirmationsSectionProps {
   updateStepData: (stepKey: "step9", data: Partial<Step9ReviewData>) => void;
   stepErrors: Record<string, string>;
   isSubmitting: boolean;
+  /** `completion.canSubmit` from GET /review. */
+  canSubmit: boolean;
+  /** Whether the authoritative review payload has loaded. */
+  reviewReady: boolean;
   onSubmit: () => void;
 }
 
@@ -22,8 +27,17 @@ export function ReviewAffirmationsSection({
   updateStepData,
   stepErrors,
   isSubmitting,
+  canSubmit,
+  reviewReady,
   onSubmit,
 }: ReviewAffirmationsSectionProps) {
+  const submitDisabled =
+    isSubmitting ||
+    !isSubmissionGatingSatisfied(
+      canSubmit,
+      data.declarationAccepted,
+      data.authorizedSignatoryConfirmation
+    );
   return (
     <>
       {/* Final Affirmations & Submission Checkboxes */}
@@ -90,18 +104,18 @@ export function ReviewAffirmationsSection({
       {/* Final Submit Application Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2">
         <p className="text-xs text-muted-foreground">
-          Upon submission, your application will enter automated underwriting and status tracking.
+          {!reviewReady
+            ? "Loading the server-side review before submission is enabled."
+            : !canSubmit
+            ? "Complete every required section before submitting. The server review still reports missing items."
+            : "Upon submission, your application will enter automated underwriting and status tracking."}
         </p>
 
         <Button
           type="button"
           size="lg"
           onClick={onSubmit}
-          disabled={
-            isSubmitting ||
-            !data.declarationAccepted ||
-            !data.authorizedSignatoryConfirmation
-          }
+          disabled={submitDisabled}
           className="w-full sm:w-auto font-semibold px-8"
         >
           {isSubmitting ? (

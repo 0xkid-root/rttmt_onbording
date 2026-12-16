@@ -1,202 +1,60 @@
-"use client";
+﻿"use client";
 
 import React from "react";
-import { Mail, Phone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatPhoneNumber } from "../../../utils/formatters";
-import { Step5KYCData, CompanyDirectorRecord } from "../../../types";
+import { isOfficialCompanyEmail, isValidIndianMobileNumber } from "../../../utils/formatters";
+import type { CompanyDirectorRecord } from "../../../types";
 
-interface SignatoryPersonalDetailsProps {
+interface Props {
   signatoryName: string;
   designation: string;
   signatoryEmail: string;
   signatoryPhone: string;
   roleLabel: string;
   retrievedDirectors?: CompanyDirectorRecord[];
-  onFieldChange: (updates: Partial<Step5KYCData>) => void;
+  onFieldChange: (updates: Record<string, unknown>) => void;
   stepErrors: Record<string, string>;
 }
 
-export function SignatoryPersonalDetails({
-  signatoryName,
-  designation,
-  signatoryEmail,
-  signatoryPhone,
-  roleLabel,
-  retrievedDirectors,
-  onFieldChange,
-  stepErrors,
-}: SignatoryPersonalDetailsProps) {
+export function SignatoryPersonalDetails({ signatoryName, designation, signatoryEmail, signatoryPhone, roleLabel, retrievedDirectors, onFieldChange, stepErrors }: Props) {
+  const emailHint = signatoryEmail ? (isOfficialCompanyEmail(signatoryEmail).isValid ? "" : "Use an official company email address.") : "";
+  const phoneHint = signatoryPhone ? (isValidIndianMobileNumber(signatoryPhone).isValid ? "" : "Enter a valid 10-digit Aadhaar-linked mobile number.") : "";
+
   return (
-    <>
-      {/* Quick Autofill from MCA Registry Retrieved Directors */}
-      {retrievedDirectors && retrievedDirectors.length > 0 && (
-        <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-xs space-y-1.5">
-          <span className="font-semibold text-foreground block">
-            Select Signatory from Verified MCA Registry Directors:
-          </span>
-          <div className="flex flex-wrap gap-2 pt-0.5">
-            {retrievedDirectors.map((director, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() =>
-                  onFieldChange({
-                    signatoryName: director.name,
-                    designation: director.designation || "Director",
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-background border border-border text-xs hover:border-primary hover:text-primary transition-colors text-foreground font-medium"
-              >
-                <span>{director.name}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">
-                  (DIN: {director.din})
-                </span>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor="signatoryName">Full legal name <span className="text-destructive">*</span></Label>
+        <Input id="signatoryName" value={signatoryName} onChange={(e) => onFieldChange({ signatoryName: e.target.value })} placeholder="As per PAN / company records" aria-invalid={Boolean(stepErrors.signatoryName)} />
+        {stepErrors.signatoryName && <p className="text-xs text-destructive" role="alert">{stepErrors.signatoryName}</p>}
+        {retrievedDirectors && retrievedDirectors.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {retrievedDirectors.slice(0, 4).map((d) => (
+              <button key={d.din} type="button" className="rounded-full border border-border bg-muted/30 px-2 py-1 text-[11px] text-foreground hover:bg-muted" onClick={() => onFieldChange({ signatoryName: d.name, designation: d.designation || designation })}>
+                Use {d.name}
               </button>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Row 1 — Two columns: Full Legal Name & Designation */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="signatoryName">
-            Full Legal Name <span className="text-destructive">*</span>
-          </Label>
-          <Input
-            id="signatoryName"
-            value={signatoryName}
-            onChange={(e) => onFieldChange({ signatoryName: e.target.value })}
-            placeholder="e.g. Aditya Vikram Rao"
-            aria-invalid={Boolean(stepErrors["signatoryName"])}
-            aria-describedby={
-              stepErrors["signatoryName"] ? "signatoryName-error" : undefined
-            }
-          />
-          {stepErrors["signatoryName"] && (
-            <p
-              id="signatoryName-error"
-              role="alert"
-              className="text-xs font-medium text-destructive"
-            >
-              {stepErrors["signatoryName"]}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="designation">
-            Designation / Position in Entity <span className="text-destructive">*</span>
-          </Label>
-          <Input
-            id="designation"
-            value={designation}
-            onChange={(e) => onFieldChange({ designation: e.target.value })}
-            placeholder={`e.g. ${roleLabel}`}
-            aria-invalid={Boolean(stepErrors["designation"])}
-            aria-describedby={
-              stepErrors["designation"] ? "designation-error" : undefined
-            }
-          />
-          {stepErrors["designation"] && (
-            <p
-              id="designation-error"
-              role="alert"
-              className="text-xs font-medium text-destructive"
-            >
-              {stepErrors["designation"]}
-            </p>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Official Email & Direct Mobile */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="signatoryEmail" className="flex items-center gap-1.5 text-xs sm:text-sm font-medium">
-              <span>Signatory Official Email</span>
-              <span className="text-destructive">*</span>
-              <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                Corporate Domain
-              </span>
-            </Label>
-          </div>
-          <div className="relative">
-            <Mail className="absolute left-3 top-2.5 size-4 text-muted-foreground pointer-events-none" />
-            <Input
-              id="signatoryEmail"
-              type="email"
-              value={signatoryEmail}
-              onChange={(e) => onFieldChange({ signatoryEmail: e.target.value })}
-              placeholder="signatory@company.com"
-              className="pl-9"
-              aria-invalid={Boolean(stepErrors["signatoryEmail"])}
-              aria-describedby={
-                stepErrors["signatoryEmail"] ? "signatoryEmail-error" : undefined
-              }
-            />
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            Must be an official corporate email (personal webmail not accepted).
-          </p>
-          {stepErrors["signatoryEmail"] && (
-            <p
-              id="signatoryEmail-error"
-              role="alert"
-              className="text-xs font-medium text-destructive"
-            >
-              {stepErrors["signatoryEmail"]}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="signatoryPhone" className="flex items-center gap-1.5 text-xs sm:text-sm font-medium">
-              <span>Signatory Mobile</span>
-              <span className="text-destructive">*</span>
-              <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                Aadhaar Linked
-              </span>
-            </Label>
-          </div>
-          <div className="relative">
-            <Phone className="absolute left-3 top-2.5 size-4 text-muted-foreground pointer-events-none" />
-            <Input
-              id="signatoryPhone"
-              maxLength={10}
-              inputMode="numeric"
-              value={signatoryPhone}
-              onChange={(e) =>
-                onFieldChange({
-                  signatoryPhone: formatPhoneNumber(e.target.value),
-                })
-              }
-              placeholder="98765 43210"
-              className="pl-9"
-              aria-invalid={Boolean(stepErrors["signatoryPhone"])}
-              aria-describedby={
-                stepErrors["signatoryPhone"] ? "signatoryPhone-error" : undefined
-              }
-            />
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            Aadhaar UIDAI OTP will be delivered to this registered mobile number.
-          </p>
-          {stepErrors["signatoryPhone"] && (
-            <p
-              id="signatoryPhone-error"
-              role="alert"
-              className="text-xs font-medium text-destructive"
-            >
-              {stepErrors["signatoryPhone"]}
-            </p>
-          )}
-        </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="designation">Designation <span className="text-destructive">*</span></Label>
+        <Input id="designation" value={designation} onChange={(e) => onFieldChange({ designation: e.target.value })} placeholder={roleLabel} aria-invalid={Boolean(stepErrors.designation)} />
+        {stepErrors.designation && <p className="text-xs text-destructive" role="alert">{stepErrors.designation}</p>}
       </div>
-    </>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="signatoryEmail">Official email <span className="text-destructive">*</span></Label>
+        <Input id="signatoryEmail" type="email" value={signatoryEmail} onChange={(e) => onFieldChange({ signatoryEmail: e.target.value })} placeholder="name@company.com" aria-invalid={Boolean(stepErrors.signatoryEmail || emailHint)} />
+        {(stepErrors.signatoryEmail || emailHint) && <p className="text-xs text-destructive" role="alert">{stepErrors.signatoryEmail || emailHint}</p>}
+      </div>
+
+      <div className="space-y-1.5 sm:col-span-2 md:col-span-1">
+        <Label htmlFor="signatoryPhone">Aadhaar-linked mobile number <span className="text-destructive">*</span></Label>
+        <Input id="signatoryPhone" inputMode="numeric" value={signatoryPhone} onChange={(e) => onFieldChange({ signatoryPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="10-digit mobile number" aria-invalid={Boolean(stepErrors.signatoryPhone || phoneHint)} />
+        {(stepErrors.signatoryPhone || phoneHint) && <p className="text-xs text-destructive" role="alert">{stepErrors.signatoryPhone || phoneHint}</p>}
+      </div>
+    </div>
   );
 }

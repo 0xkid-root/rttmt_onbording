@@ -97,7 +97,19 @@ async function main() {
         currentStep: 8,
         currentStage: 6,
         stepProgress: [{ stepNumber: 7, stepStatus: "COMPLETED", completedAt: "2026-12-14T10:00:00Z" }],
-        sections: { settlementBank: responseDto },
+        sections: {
+          settlementBank: {
+            bankName: responseDto.bankName,
+            accountType: responseDto.accountType,
+            accountNumberMasked: responseDto.accountNumberMasked,
+            ifsc: responseDto.ifsc,
+            branchName: responseDto.branchName,
+            bankVerificationStatus: responseDto.verificationStatus,
+            bankVerificationProvider: responseDto.verificationProvider,
+            bankVerificationReference: responseDto.verificationReference,
+            verifiedAt: responseDto.verifiedAt,
+          },
+        },
       };
       return { data: { success: true, data: review }, status: 200, statusText: "OK", headers: {}, config };
     }
@@ -196,12 +208,12 @@ async function main() {
     assert.equal(isStep7CompletionAvailable(review, true), false, "A previously completed review is not presented as complete during a re-verification attempt");
     assert.equal(isStep7CompletionAvailable(review, false), true);
     assert.equal(isStep7Completed({ ...review, currentStep: 8, stepProgress: [{ stepNumber: 7, stepStatus: "IN_PROGRESS" }] }), false, "Completion is not inferred from currentStep");
-    assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...responseDto, verificationStatus: "FAILED" } } }), false, "A stale completed progress row cannot override a failed current verification status");
+    assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...review.sections.settlementBank!, bankVerificationStatus: "FAILED" } } }), false, "A stale completed progress row cannot override a failed current verification status");
     assert.equal(getStep7VerificationDisplayStatus(false, null, "VERIFIED"), "VERIFIED", "An existing saved account initially displays its backend status");
     assert.equal(getStep7VerificationDisplayStatus(true, "PENDING", "VERIFIED"), "PENDING", "A new verification attempt supersedes the previous VERIFIED status while pending");
     assert.equal(getStep7VerificationDisplayStatus(false, "VERIFIED", "FAILED"), "VERIFIED", "A successful latest response confirms re-verification");
     assert.equal(getStep7VerificationDisplayStatus(false, "FAILED", "VERIFIED"), "FAILED", "A failed latest response cannot preserve the previous VERIFIED state");
-    assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...responseDto, verificationStatus: "FAILED" } } }), false, "A failed re-verification does not complete Step 7");
+    assert.equal(isStep7Completed({ ...review, sections: { settlementBank: { ...review.sections.settlementBank!, bankVerificationStatus: "FAILED" } } }), false, "A failed re-verification does not complete Step 7");
     const safeFormData = toStep7SafeFormData(responseDto);
     assert.equal(safeFormData.accountNumber, "");
     assert.equal(safeFormData.confirmAccountNumber, "");

@@ -50,7 +50,11 @@ export function isStep7Completed(review: SettlementReviewResponse | undefined): 
   const progressCompleted = review?.stepProgress.some(
     (step) => step.stepNumber === 7 && step.stepStatus === "COMPLETED"
   ) ?? false;
-  return progressCompleted && review?.sections.settlementBank?.verificationStatus === "VERIFIED";
+  return (
+    progressCompleted &&
+    (review?.sections.settlementBank?.bankVerificationStatus ??
+      review?.sections.settlementBank?.verificationStatus) === "VERIFIED"
+  );
 }
 
 export function isStep7CompletionAvailable(

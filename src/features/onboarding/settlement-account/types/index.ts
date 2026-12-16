@@ -41,6 +41,24 @@ export interface SettlementBankResponse {
   failureReason: string | null;
 }
 
+/**
+ * Bank section returned by GET /review. The review payload names the status
+ * `bankVerificationStatus` (the save response uses `verificationStatus`).
+ */
+export interface SettlementBankReview {
+  bankName: string | null;
+  accountType: SettlementAccountType | null;
+  accountNumberMasked: string | null;
+  ifsc: string | null;
+  branchName: string | null;
+  bankVerificationStatus: BankVerificationStatus | null;
+  bankVerificationProvider: string | null;
+  bankVerificationReference: string | null;
+  verifiedAt: string | null;
+  /** Defensive compatibility with older review payloads. */
+  verificationStatus?: BankVerificationStatus | null;
+}
+
 export interface SettlementReviewResponse {
   currentStep?: number;
   currentStage?: number;
@@ -50,6 +68,6 @@ export interface SettlementReviewResponse {
     completedAt?: string | null;
   }>;
   sections: {
-    settlementBank?: SettlementBankResponse | null;
+    settlementBank?: SettlementBankReview | null;
   };
 }

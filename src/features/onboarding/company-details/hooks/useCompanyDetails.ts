@@ -41,14 +41,16 @@ export function useSavedCompanyDetails() {
   return query;
 }
 
+
 export function useVerifyCin() {
   const dispatch = useAppDispatch();
 
   return useMutation({
-    mutationFn: async ({ entityType, cinNumber }: { entityType: string; cinNumber: string }) => {
+    mutationFn: async ({ cinNumber }: { cinNumber: string }) => {
       const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
-      return service.verifyCin(onboardingReference, entityType, cinNumber);
+
+      return service.verifyCin(onboardingReference, cinNumber);
     },
     onSuccess: (data) => {
       if (data.registryVerificationStatus === "VERIFIED") {
@@ -63,6 +65,7 @@ export function useVerifyCin() {
     },
   });
 }
+
 
 export function useVerifyGstin() {
   const dispatch = useAppDispatch();

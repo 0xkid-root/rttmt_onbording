@@ -1,36 +1,27 @@
 import assert from "node:assert/strict";
 import { settlementBankSummaryFromReview } from "../settlement-account/services/settlementBankSummary";
-import type { SettlementBankResponse, SettlementReviewResponse } from "../settlement-account/types";
-
-const bank: SettlementBankResponse = {
-  accountHolderName: "Example Merchant",
-  accountNumberMasked: "****1098",
-  ifsc: "HDFC0001234",
-  bankName: "Example Bank",
-  branchName: "Example Branch",
-  accountType: "CURRENT",
-  verificationStatus: "VERIFIED",
-  verificationProvider: null,
-  verificationReference: null,
-  verifiedAt: null,
-  providerBeneficiaryName: null,
-  nameMatch: true,
-  accountExists: true,
-  transactionId: null,
-  providerTimestamp: null,
-  verificationAttemptedAt: null,
-  providerStatus: null,
-  failureReason: null,
-};
+import type { SettlementReviewResponse } from "../settlement-account/types";
 
 const review: SettlementReviewResponse = {
   stepProgress: [{ stepNumber: 7, stepStatus: "COMPLETED" }],
-  sections: { settlementBank: bank },
+  sections: {
+    settlementBank: {
+      bankName: "Example Bank",
+      accountType: "CURRENT",
+      accountNumberMasked: "****1098",
+      ifsc: "HDFC0001234",
+      branchName: "Example Branch",
+      bankVerificationStatus: "VERIFIED",
+      bankVerificationProvider: null,
+      bankVerificationReference: null,
+      verifiedAt: null,
+    },
+  },
 };
 
 const summary = settlementBankSummaryFromReview(review);
 assert.deepEqual(summary, {
-  accountHolderName: "Example Merchant",
+  accountHolderName: "",
   accountNumberMasked: "****1098",
   ifsc: "HDFC0001234",
   bankName: "Example Bank",
@@ -42,9 +33,28 @@ assert.equal("accountNumber" in summary, false, "The review summary never constr
 assert.equal(settlementBankSummaryFromReview({ ...review, sections: { settlementBank: null } }), null);
 assert.equal(settlementBankSummaryFromReview(undefined), null);
 assert.equal(
-  settlementBankSummaryFromReview({ ...review, sections: { settlementBank: { ...bank, verificationStatus: "FAILED" } } })?.isVerified,
+  settlementBankSummaryFromReview({
+    ...review,
+    sections: {
+      settlementBank: { ...review.sections.settlementBank!, bankVerificationStatus: "FAILED" },
+    },
+  })?.isVerified,
   false,
   "Local form state cannot override a failed backend review status"
+);
+assert.equal(
+  settlementBankSummaryFromReview({
+    ...review,
+    sections: {
+      settlementBank: {
+        ...review.sections.settlementBank!,
+        bankVerificationStatus: null,
+        verificationStatus: "VERIFIED",
+      },
+    },
+  })?.isVerified,
+  true,
+  "Older review payloads that used verificationStatus remain readable"
 );
 
 console.log("Step 9 settlement review summary tests passed.");

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { OnboardingFormData, StepKey, ApplicationSubmissionRecord, BusinessEntityType } from "../types";
 import { DEFAULT_ONBOARDING_FORM_DATA, SAMPLE_DEMO_FORM_DATA } from "../mocks/initialData";
@@ -10,7 +9,7 @@ import {
   saveDraftToStorage,
   loadDraftFromStorage,
   clearDraftFromStorage,
-  submitApplication,
+  saveSubmittedApplicationRecord,
 } from "../services/storageService";
 import { updateStoredOnboardingProgress } from "../services/sessionStorage";
 import { useCreateOnboardingApplication, useIssueOnboardingToken } from "../account-verification/hooks/useAccountVerification";
@@ -18,7 +17,7 @@ import { useSaveBusinessProfile } from "../business-profile/hooks/useBusinessPro
 import { useSaveCompanyDetails } from "../company-details/hooks/useCompanyDetails";
 import { useSaveBusinessAddress } from "../business-address/hooks/useBusinessAddress";
 import { validateAndNormalizeWebUrl } from "../utils/formatters";
-import { getApiErrorMessage } from "@/api/axiosInstance";
+import { getApiErrorCode, getApiErrorMessage } from "@/api/axiosInstance";
 import { store } from "@/store";
 import { useAppDispatch } from "@/store/hooks";
 import { setApplicationProgress } from "@/store/slices/onboardingSlice";
@@ -26,6 +25,35 @@ import { isStep6Completed } from "../kyb/services/kybService";
 import { useStep6Review } from "../kyb/hooks/useKybIntegration";
 import { isSettlementSubmissionInFlight, isStep7CompletionAvailable, isStep7Completed } from "../settlement-account/services/settlementAccountService";
 import { useSettlementAccountReview } from "../settlement-account/hooks/useSettlementAccount";
+import { useCompliance } from "../compliance/hooks/useCompliance";
+import { toStep8FormData } from "../compliance/services/complianceService";
+import { useOnboardingReview, useSubmitOnboarding } from "../review/hooks/useOnboardingReview";
+import { extractIncompleteStep } from "../review/services/reviewService";
+import type { OnboardingReviewResponse } from "../review/types";
+import type { SubmitOnboardingResponse } from "../compliance/types";
+
+/** Builds an idempotent success result when GET /review already says SUBMITTED. */
+function submissionFromReview(
+  review: OnboardingReviewResponse
+): SubmitOnboardingResponse {
+  const step9 = review.stepProgress.find((progress) => progress.stepNumber === 9);
+  return {
+    onboardingReference: review.onboardingReference,
+    lifecycleStatus: review.lifecycleStatus,
+    step9Status: step9?.stepStatus ?? "COMPLETED",
+    currentStep: review.currentStep ?? 9,
+    currentStage: review.currentStage ?? 6,
+    submittedAt: review.finalDeclarations.declarationAcceptedAt,
+    declarationAccepted: review.finalDeclarations.declarationAccepted,
+    authorizedSignatoryConfirmation:
+      review.finalDeclarations.authorizedSignatoryConfirmation,
+    declarationAcceptedAt: review.finalDeclarations.declarationAcceptedAt,
+    authorizedSignatoryConfirmedAt:
+      review.finalDeclarations.authorizedSignatoryConfirmedAt,
+    declarationPolicyVersion: review.finalDeclarations.declarationPolicyVersion,
+    alreadySubmitted: true,
+  };
+}
 
 export interface WizardHookReturn {
   currentStep: number;
@@ -46,12 +74,13 @@ export interface WizardHookReturn {
   loadDemoData: () => void;
   resetDraft: () => void;
   submit: () => Promise<ApplicationSubmissionRecord | null>;
+  submission: SubmitOnboardingResponse | null;
+  isApplicationSubmitted: boolean;
   validateCurrentStep: () => boolean;
   validateStep: (stepNumber: number) => { isValid: boolean; errors: Record<string, string> };
 }
 
 export function useOnboardingWizard(): WizardHookReturn {
-  const router = useRouter();
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [formData, setFormData] = useState<OnboardingFormData>(DEFAULT_ONBOARDING_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -64,9 +93,15 @@ export function useOnboardingWizard(): WizardHookReturn {
   const step4SubmissionRef = useRef(false);
   const step6ProgressRef = useRef(false);
   const step7ProgressRef = useRef(false);
+  const step8SubmissionRef = useRef(false);
+  const submittedHydrationRef = useRef(false);
+  const [submission, setSubmission] = useState<SubmitOnboardingResponse | null>(null);
   const dispatch = useAppDispatch();
   const step6Review = useStep6Review();
   const step7Review = useSettlementAccountReview();
+  const compliance = useCompliance();
+  const onboardingReview = useOnboardingReview();
+  const submitOnboarding = useSubmitOnboarding();
 
   const issueOnboardingToken = useIssueOnboardingToken();
   const createOnboardingApplication = useCreateOnboardingApplication();
@@ -89,6 +124,21 @@ export function useOnboardingWizard(): WizardHookReturn {
     }, 0);
     return () => clearTimeout(timer);
   }, []);
+
+  // A submitted application is read-only. Keep the Redux progress in sync with
+  // the server lifecycle; the rendered step is derived below.
+  useEffect(() => {
+    const review = onboardingReview.data;
+    if (!review || submittedHydrationRef.current) return;
+    if (review.lifecycleStatus !== "SUBMITTED") return;
+    submittedHydrationRef.current = true;
+    dispatch(
+      setApplicationProgress({
+        currentStage: review.currentStage ?? 6,
+        currentStep: 9,
+      })
+    );
+  }, [dispatch, onboardingReview.data]);
 
   // Update specific step slice
   const updateStepData = useCallback(
@@ -192,6 +242,16 @@ export function useOnboardingWizard(): WizardHookReturn {
     const set = new Set<number>();
     for (let i = 1; i <= 9; i++) {
       if (i === 6 || i === 7) continue;
+      if (i === 8) {
+        // After a successful save the server owns Step 8 completion; the
+        // sensitive foreign tax ID fields intentionally start blank.
+        if (compliance.query.data?.step8Status === "COMPLETED") {
+          set.add(8);
+        } else if (validateStep(8).isValid) {
+          set.add(8);
+        }
+        continue;
+      }
       if (validateStep(i).isValid) {
         set.add(i);
       }
@@ -199,7 +259,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     if (isStep6Completed(step6Review.data)) set.add(6);
     if (isStep7CompletionAvailable(step7Review.data, isSettlementSubmissionInFlight())) set.add(7);
     return set;
-  }, [step6Review.data, step7Review.data, validateStep]);
+  }, [compliance.query.data, step6Review.data, step7Review.data, validateStep]);
 
   // Navigate to specific step with sequential validation of intermediate steps
   const goToStep = useCallback(
@@ -551,6 +611,86 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
 
+    if (currentStep === 8) {
+      if (step8SubmissionRef.current || compliance.isSaving || isSubmitting) return false;
+      step8SubmissionRef.current = true;
+      setIsSubmitting(true);
+      try {
+        const response = await compliance.save(formData.step8);
+        if (!response) return false;
+
+        // Never keep the write-only foreign tax IDs in local state or storage
+        // after the server has accepted and masked them.
+        const hydratedStep8 = toStep8FormData(response);
+        const nextFormData: OnboardingFormData = {
+          ...formData,
+          step8: {
+            ...formData.step8,
+            ...hydratedStep8,
+          },
+        };
+        updateStepData("step8", hydratedStep8);
+
+        // Re-read the authoritative review so progress and missing items reflect
+        // the server's view, including any rolled-back earlier step.
+        const reviewResult = await onboardingReview.refetch();
+        const review = reviewResult.data;
+        const earlierMissing = review?.completion.missingItems.find(
+          (item) => item.step < 8
+        );
+
+        if (earlierMissing) {
+          setCurrentStep(earlierMissing.step);
+          setStepErrors({});
+          saveDraftToStorage(nextFormData, earlierMissing.step);
+          toast.error(
+            `Step ${earlierMissing.step} is not complete on the backend yet.`,
+            { description: earlierMissing.message }
+          );
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return false;
+        }
+
+        if (response.step8Status !== "COMPLETED") {
+          setStepErrors({});
+          saveDraftToStorage(nextFormData, 8);
+          toast.info("Compliance declarations saved", {
+            description:
+              "Some compliance requirements are still open on the server. Complete them before continuing.",
+          });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return false;
+        }
+
+        setCurrentStep(9);
+        setStepErrors({});
+        saveDraftToStorage(nextFormData, 9);
+        const currentStage = review?.currentStage ?? 6;
+        dispatch(setApplicationProgress({ currentStage, currentStep: 9 }));
+        updateStoredOnboardingProgress(currentStage, 9);
+        toast.success("Compliance declarations saved", {
+          description: "Step 8 is complete. Review your application before submitting.",
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (error) {
+        if (getApiErrorCode(error) === "ONBOARDING_NOT_EDITABLE") {
+          toast.error("This application is no longer editable.", {
+            description:
+              "If it has already been submitted, open Step 9 to view the submitted state.",
+          });
+        } else {
+          toast.error("Unable to save Step 8 compliance declarations", {
+            description: getApiErrorMessage(error),
+          });
+        }
+        return false;
+      } finally {
+        step8SubmissionRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+
     if (currentStep < 9) {
       const next = currentStep + 1;
       setCurrentStep(next);
@@ -561,7 +701,7 @@ export function useOnboardingWizard(): WizardHookReturn {
     }
 
     return true;
-  }, [currentStep, formData, isSubmitting, step6Review, step7Review, validateCurrentStep, updateStepData, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, saveBusinessAddress, dispatch]);
+  }, [currentStep, formData, isSubmitting, step6Review, step7Review, compliance, onboardingReview, validateCurrentStep, updateStepData, issueOnboardingToken, createOnboardingApplication, saveBusinessProfile, saveCompanyDetails, saveBusinessAddress, dispatch]);
 
   // Previous step
   const prevStep = useCallback(() => {
@@ -602,27 +742,26 @@ export function useOnboardingWizard(): WizardHookReturn {
     });
   }, []);
 
-  // Submit complete application with in-flight duplicate guard
+  // Submit the application through the real backend with an in-flight guard.
+  // The server, not the browser, is the source of truth for readiness and the
+  // final lifecycle transition.
   const submit = useCallback(async (): Promise<ApplicationSubmissionRecord | null> => {
     if (isSubmittingRef.current) {
       return null;
     }
-    isSubmittingRef.current = true;
 
-    // Validate Step 9
+    // Validate Step 9 declarations locally so obvious mistakes never hit the API.
     const step9Result = validateStep(9);
     if (!step9Result.isValid) {
-      isSubmittingRef.current = false;
       setStepErrors(step9Result.errors);
       toast.error("Please agree to the statutory declarations before submitting.");
       return null;
     }
 
-    // Verify all steps are valid
+    // Verify locally-known steps before asking the backend to finalize.
     for (let i = 1; i <= 8; i++) {
       const res = validateStep(i);
       if (!res.isValid) {
-        isSubmittingRef.current = false;
         toast.error(`Step ${i} requires attention before submission.`, {
           description: Object.values(res.errors)[0],
         });
@@ -632,26 +771,107 @@ export function useOnboardingWizard(): WizardHookReturn {
       }
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const submission = await submitApplication(formData);
-      toast.success("Application Submitted Successfully!", {
-        description: `Reference ID: ${submission.referenceId}`,
+      // `completion.canSubmit` is computed from the persisted server state, so it
+      // catches steps the local draft thinks are done but the backend has not
+      // recorded yet.
+      const reviewResult = await onboardingReview.refetch();
+      const review = reviewResult.data;
+      if (!review) {
+        toast.error("Unable to load the application review.", {
+          description: "Please check your connection and retry.",
+        });
+        return null;
+      }
+
+      if (review.lifecycleStatus === "SUBMITTED") {
+        const already = submissionFromReview(review);
+        setSubmission(already);
+        toast.info("Application already submitted", {
+          description: `Reference: ${already.onboardingReference}`,
+        });
+        return saveSubmittedApplicationRecord(formData, already);
+      }
+
+      const blocking = review.completion.missingItems.find((item) => item.step < 9);
+      if (!review.completion.canSubmit || blocking) {
+        if (blocking) {
+          setCurrentStep(blocking.step);
+          toast.error(`Step ${blocking.step} is not complete on the backend yet.`, {
+            description: blocking.message,
+          });
+        } else {
+          toast.error("Application is not ready to submit yet.", {
+            description: "Complete every section before final submission.",
+          });
+        }
+        return null;
+      }
+
+      const result = await submitOnboarding.mutateAsync({
+        declarationAccepted: true,
+        authorizedSignatoryConfirmation: true,
       });
-      router.push("/onboarding/status");
-      return submission;
-    } catch (err) {
-      console.error("Submission failed:", err);
-      toast.error("Submission failed. Please retry.");
+      setSubmission(result);
+      const record = saveSubmittedApplicationRecord(formData, result);
+      toast.success(
+        result.alreadySubmitted
+          ? "Application already submitted"
+          : "Application Submitted Successfully!",
+        { description: `Reference: ${result.onboardingReference}` }
+      );
+      return record;
+    } catch (error) {
+      const code = getApiErrorCode(error);
+      if (code === "SUBMISSION_INCOMPLETE") {
+        const step = extractIncompleteStep(error);
+        if (step) setCurrentStep(step);
+        toast.error("Application is incomplete.", {
+          description:
+            getApiErrorMessage(error) ||
+            "Complete every required section before submitting.",
+        });
+      } else if (code === "SIGNATORY_INCONSISTENT") {
+        setCurrentStep(5);
+        toast.error("Signatory details are inconsistent.", {
+          description:
+            getApiErrorMessage(error) ||
+            "Re-check the authorised signatory KYC in Step 5.",
+        });
+      } else if (code === "INVALID_LIFECYCLE") {
+        // Re-read the lifecycle; the application may have been submitted in
+        // another tab between the review read and the submit call.
+        const refreshed = await onboardingReview.refetch();
+        if (refreshed.data?.lifecycleStatus === "SUBMITTED") {
+          const already = submissionFromReview(refreshed.data);
+          setSubmission(already);
+          return saveSubmittedApplicationRecord(formData, already);
+        }
+        toast.error("This application can no longer be submitted.", {
+          description:
+            getApiErrorMessage(error) ||
+            "Its current status does not allow submission.",
+        });
+      } else {
+        toast.error("Submission failed.", {
+          description: getApiErrorMessage(error) || "Please retry in a moment.",
+        });
+      }
       return null;
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
-  }, [formData, router, validateStep]);
+  }, [formData, onboardingReview, submitOnboarding, validateStep]);
+
+  const isApplicationSubmitted =
+    submission?.lifecycleStatus === "SUBMITTED" ||
+    onboardingReview.data?.lifecycleStatus === "SUBMITTED";
 
   return {
-    currentStep,
+    currentStep: isApplicationSubmitted ? 9 : currentStep,
     totalSteps: 9,
     formData,
     completedSteps,
@@ -666,6 +886,8 @@ export function useOnboardingWizard(): WizardHookReturn {
     loadDemoData,
     resetDraft,
     submit,
+    submission,
+    isApplicationSubmitted,
     validateCurrentStep,
     validateStep,
   };

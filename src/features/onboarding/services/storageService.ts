@@ -6,6 +6,7 @@ import {
   TaxResidencyStatus,
   FatcaCrsClassification,
 } from "../types";
+import type { SubmitOnboardingResponse } from "../compliance/types";
 import { DEFAULT_ONBOARDING_FORM_DATA } from "../mocks/initialData";
 import { sanitizeDocumentForStorage } from "../utils/documentHelpers";
 
@@ -90,6 +91,14 @@ function sanitizeForStorage(data: OnboardingFormData): OnboardingFormData {
       cloned.step7.accountNumberMasked && /^(?:\*{4}|•{4,}|x{4,})\d{4}$/i.test(cloned.step7.accountNumberMasked)
         ? cloned.step7.accountNumberMasked
         : undefined;
+  }
+
+  if (cloned.step8) {
+    // Foreign tax identifiers and FATCA/CRS GIIN/TIN are write-only secrets.
+    // The backend returns only a presence flag and "****"; never persist the
+    // plaintext value in browser storage or an offline draft.
+    cloned.step8.foreignTaxIdNumber = "";
+    cloned.step8.fatcaCrsGiinOrTin = "";
   }
 
   return cloned;
@@ -212,20 +221,24 @@ export function clearDraftFromStorage(): void {
   }
 }
 
-export async function submitApplication(
-  formData: OnboardingFormData
-): Promise<ApplicationSubmissionRecord> {
-  // Simulate network submission delay
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+/**
+ * Persists the real submission response so the status screen can display the
+ * backend-owned onboarding reference. No synthetic reference is ever created.
+ */
+export function saveSubmittedApplicationRecord(
+  formData: OnboardingFormData,
+  submission: SubmitOnboardingResponse
+): ApplicationSubmissionRecord {
+  const submittedAt = submission.submittedAt || new Date().toISOString();
+  const declarationRecordedAt =
+    submission.declarationAcceptedAt || submittedAt;
 
-  const timestamp = new Date().toISOString();
-  const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-  const referenceId = `RTTMT-APP-${new Date().getFullYear()}-${randomSuffix}`;
-
-  const submission: ApplicationSubmissionRecord = {
-    referenceId,
-    applicationStatus: "UNDER_REVIEW",
-    submittedAt: timestamp,
+  const record: ApplicationSubmissionRecord = {
+    referenceId: submission.onboardingReference,
+    // POST /submit is the only endpoint that sets SUBMITTED. There is no
+    // public admin endpoint to move the application to UNDER_REVIEW yet.
+    applicationStatus: "SUBMITTED",
+    submittedAt,
     merchantName: formData.step2.brandName || "Merchant Onboarding Applicant",
     legalEntityName:
       formData.step3.legalEntityName || formData.step2.brandName || "Registered Entity",
@@ -235,30 +248,33 @@ export async function submitApplication(
     formData: sanitizeForStorage(formData),
     timeline: [
       {
-        id: "step-received",
-        event: "Application Received & Logged",
-        description: "Merchant onboarding packet received and assigned tracking reference ID.",
-        timestamp: "Just now",
+        id: "submission-received",
+        event: "Application Submitted to RTTMT",
+        description: `Onboarding packet accepted and locked under reference ${submission.onboardingReference}.`,
+        timestamp: submittedAt,
         status: "COMPLETED",
       },
       {
-        id: "step-validation",
-        event: "Format & Structure Validation (Simulated)",
-        description: "Simulated syntax verification, PAN format validation, and sanity checks.",
-        timestamp: "In Progress",
+        id: "compliance-recorded",
+        event: "Statutory Declarations Recorded",
+        description:
+          "Final merchant declarations and compliance consent were accepted and server-timestamped.",
+        timestamp: declarationRecordedAt,
+        status: "COMPLETED",
+      },
+      {
+        id: "underwriting",
+        event: "Underwriting & Risk Review",
+        description:
+          "RTTMT review of the submitted merchant profile, documents, and compliance declarations is pending.",
+        timestamp: "Pending",
         status: "CURRENT",
       },
       {
-        id: "step-underwriting",
-        event: "Risk Underwriting & Document Review (Demo)",
-        description: "Simulated review of business profile, compliance declarations, and entity documents.",
-        timestamp: "Estimated: 1–2 business days",
-        status: "PENDING",
-      },
-      {
-        id: "step-activation",
+        id: "activation",
         event: "Settlement Account Activation & Live MID",
-        description: "Issuance of production API secret keys and merchant portal access upon approval.",
+        description:
+          "Production credentials and merchant portal activation are issued after approval.",
         timestamp: "Pending",
         status: "PENDING",
       },
@@ -267,14 +283,14 @@ export async function submitApplication(
 
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(submission));
+      localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(record));
       clearDraftFromStorage();
     } catch (err) {
       console.warn("Failed to save submission record:", err);
     }
   }
 
-  return submission;
+  return record;
 }
 
 export function getSubmittedApplication(): ApplicationSubmissionRecord | null {

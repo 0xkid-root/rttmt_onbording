@@ -25,6 +25,8 @@ interface ReviewSummaryCardsProps {
   settlementBank: SettlementBankSummary | null;
   settlementBankReviewLoading: boolean;
   settlementBankReviewError: boolean;
+  /** A submitted application is read-only; editing is disabled. */
+  readOnly?: boolean;
 }
 
 export function ReviewSummaryCards({
@@ -33,6 +35,7 @@ export function ReviewSummaryCards({
   settlementBank,
   settlementBankReviewLoading,
   settlementBankReviewError,
+  readOnly = false,
 }: ReviewSummaryCardsProps) {
   const [showPan, setShowPan] = useState(false);
 
@@ -53,6 +56,7 @@ export function ReviewSummaryCards({
             type="button"
             variant="ghost"
             size="xs"
+            disabled={readOnly}
             onClick={() => goToStep(1)}
             className="text-xs text-primary"
           >
@@ -101,6 +105,7 @@ export function ReviewSummaryCards({
             type="button"
             variant="ghost"
             size="xs"
+            disabled={readOnly}
             onClick={() => goToStep(2)}
             className="text-xs text-primary"
           >
@@ -169,6 +174,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(3)}
               className="text-xs text-primary"
             >
@@ -178,6 +184,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(4)}
               className="text-xs text-primary"
             >
@@ -268,6 +275,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(5)}
               className="text-xs text-primary"
             >
@@ -277,6 +285,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(6)}
               className="text-xs text-primary"
             >
@@ -341,6 +350,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(7)}
               className="text-xs text-primary"
             >
@@ -350,6 +360,7 @@ export function ReviewSummaryCards({
               type="button"
               variant="ghost"
               size="xs"
+              disabled={readOnly}
               onClick={() => goToStep(8)}
               className="text-xs text-primary"
             >
@@ -414,7 +425,9 @@ export function ReviewSummaryCards({
           <div>
             <span className="text-muted-foreground block text-[11px]">Compliance Audit</span>
             <span className="font-medium text-foreground">
-              {formData.step8.complianceVersion || "v2.4-2026"} (Signed)
+              {formData.step8.complianceVersion
+                ? `${formData.step8.complianceVersion} (Signed)`
+                : "—"}
             </span>
           </div>
           <div className="sm:col-span-2">

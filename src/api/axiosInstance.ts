@@ -10,9 +10,26 @@ export interface ApiResponse<T> {
   traceId?: string;
 }
 
+export interface ApiFieldErrorDetail {
+  field?: string;
+  rejectedValue?: unknown;
+  message?: string;
+}
+
+export interface ApiErrorDetailObject {
+  code?: string;
+  message?: string;
+  details?: ApiFieldErrorDetail[];
+}
+
 export interface ApiErrorBody {
   message?: string;
-  error?: string;
+  /**
+   * The onboarding backend returns a structured error object
+   * (`{ code, message, details }`), while some older endpoints returned a
+   * plain string. Keep both shapes so callers never render `[object Object]`.
+   */
+  error?: string | ApiErrorDetailObject;
   traceId?: string;
 }
 
@@ -206,12 +223,48 @@ export function resetAuthSessionStateForTests(): void {
   restoreResult = false;
 }
 
+export function getApiErrorCode(error: unknown): string | null {
+  if (!(error instanceof AxiosError)) return null;
+  const data = error.response?.data as ApiErrorBody | undefined;
+  const nested = data?.error;
+  if (nested && typeof nested === "object" && typeof nested.code === "string") return nested.code;
+  if (typeof nested === "string") return nested;
+  return typeof error.code === "string" ? error.code : null;
+}
+
+export function getApiErrorDetails(error: unknown): ApiFieldErrorDetail[] {
+  if (!(error instanceof AxiosError)) return [];
+  const data = error.response?.data as ApiErrorBody | undefined;
+  const nested = data?.error;
+  if (nested && typeof nested === "object" && Array.isArray(nested.details)) {
+    return nested.details;
+  }
+  return [];
+}
+
+/** Maps backend field details to the wizard's flattened `field` → message shape. */
+export function getApiFieldErrors(error: unknown): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  for (const detail of getApiErrorDetails(error)) {
+    if (!detail.field || !detail.message || fieldErrors[detail.field]) continue;
+    fieldErrors[detail.field] = detail.message;
+  }
+  return fieldErrors;
+}
+
 export function getApiErrorMessage(error: unknown): string {
   if (error instanceof AxiosError) {
     const data = error.response?.data as ApiErrorBody | undefined;
-    return data?.message || data?.error || (error.code === "ECONNABORTED"
-      ? "The request timed out. Please try again."
-      : "Unable to contact RTTMT. Please check that the backend is running.");
+    const nested = data?.error;
+    const nestedMessage =
+      nested && typeof nested === "object" ? nested.message : undefined;
+    return (
+      data?.message ||
+      (typeof nested === "string" ? nested : nestedMessage) ||
+      (error.code === "ECONNABORTED"
+        ? "The request timed out. Please try again."
+        : "Unable to contact RTTMT. Please check that the backend is running.")
+    );
   }
   return error instanceof Error ? error.message : "An unexpected error occurred.";
 }
@@ -222,8 +275,12 @@ axiosInstance.interceptors.response.use(
     // Surface nested backend error messages and codes
     if (error.response?.data) {
       const { message, error: errorCode } = error.response.data;
-      error.message = message || error.message;
-      error.code = errorCode || error.code;
+      error.message = message || (typeof errorCode === "string" ? errorCode : error.message);
+      if (typeof errorCode === "string") {
+        error.code = errorCode;
+      } else if (errorCode && typeof errorCode === "object" && errorCode.code) {
+        error.code = errorCode.code;
+      }
     }
 
     const originalRequest = error.config;

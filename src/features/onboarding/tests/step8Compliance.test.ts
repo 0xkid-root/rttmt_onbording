@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { step8ComplianceSchema } from "../schemas";
 import { validateAndNormalizeWebUrl, getSafeBaseDomain } from "../utils/formatters";
 import { Step8ComplianceData } from "../types";
+import { buildComplianceRequest, toStep8FormData } from "../compliance/services/complianceService";
 
 console.log("🚀 Starting RTTMT Step 8 Compliance & Declarations Test Suite...\n");
 
@@ -236,6 +237,94 @@ console.log("\n▶ Test 7: Renamed Transaction Monitoring Consent Enforcement");
   assert.strictEqual(p2.success, true, "Checked transactionMonitoringConsent passes");
 
   console.log("  ✓ transactionMonitoringConsent renamed and strictly enforced.");
+}
+
+// -------------------------------------------------------------
+// Test 8: Aggregate Request Mapping & Write-Only Sensitive Fields
+// -------------------------------------------------------------
+console.log("\n▶ Test 8: Aggregate Request Mapping & Sensitive Field Handling");
+{
+  const mapped = buildComplianceRequest(baseValidData);
+  assert.strictEqual(mapped.restrictedBusinessDeclaration, true);
+  assert.strictEqual(mapped.fatcaSelfCertificationConfirmed, true);
+  assert.strictEqual(mapped.transactionMonitoringConsent, true);
+  assert.strictEqual(mapped.pepDetails, null, "PEP details omitted when status is NO");
+  assert.strictEqual(mapped.taxResidencyCountry, null, "Foreign country omitted for INDIA_ONLY");
+  assert.strictEqual(mapped.foreignTaxIdNumber, null, "Foreign tax id omitted for INDIA_ONLY");
+  assert.strictEqual(mapped.fatcaCrsGiinOrTin, null, "GIIN/TIN omitted for NON_REPORTABLE");
+
+  const foreign = buildComplianceRequest({
+    ...baseValidData,
+    pepStatus: "YES",
+    pepDetails: "Municipal representative",
+    taxResidency: "OTHER",
+    taxResidencyCountry: "United States",
+    foreignTaxIdNumber: " 12-3456789 ",
+    fatcaCrsClassification: "REPORTABLE_US",
+    fatcaCrsGiinOrTin: " 98ABC1.99999.SL.840 ",
+  });
+  assert.strictEqual(foreign.pepDetails, "Municipal representative");
+  assert.strictEqual(foreign.taxResidencyCountry, "United States");
+  assert.strictEqual(foreign.foreignTaxIdNumber, "12-3456789");
+  assert.strictEqual(foreign.fatcaCrsGiinOrTin, "98ABC1.99999.SL.840");
+
+  const hydrated = toStep8FormData({
+    refundPolicyUrl: "https://rttmt.com/refunds",
+    termsOfServiceUrl: "https://rttmt.com/terms",
+    privacyPolicyUrl: "https://rttmt.com/privacy",
+    grievanceEmail: "grievance@rttmt.com",
+    grievancePhone: "02248921000",
+    restrictedBusinessDeclaration: true,
+    restrictedBusinessDeclarationAt: "2026-12-14T10:15:30Z",
+    restrictedBusinessPolicyVersion: "1.0",
+    pepStatus: "YES",
+    pepDetails: "Municipal representative",
+    pepEnhancedReviewRequired: true,
+    pepDeclarationAt: "2026-12-14T10:15:30Z",
+    taxResidency: "OTHER",
+    taxResidencyCountry: "United States",
+    hasForeignTaxId: true,
+    foreignTaxIdNumberMasked: "****",
+    fatcaCrsClassification: "REPORTABLE_US",
+    hasFatcaCrsGiinOrTin: true,
+    fatcaCrsGiinOrTinMasked: "****",
+    fatcaSelfCertificationConfirmed: true,
+    fatcaCertificationAt: "2026-12-14T10:15:30Z",
+    fatcaPolicyVersion: "1.0",
+    externallyVerified: false,
+    transactionMonitoringConsent: true,
+    transactionMonitoringConsentAt: "2026-12-14T10:15:30Z",
+    transactionMonitoringPolicyVersion: "1.0",
+    complianceVersion: "server-owned",
+    consentTimestamp: "2026-12-14T10:15:30Z",
+    step8Status: "COMPLETED",
+  });
+  assert.strictEqual(hydrated.foreignTaxIdNumber, "", "Full foreign tax id is never hydrated");
+  assert.strictEqual(hydrated.fatcaCrsGiinOrTin, "", "Full GIIN/TIN is never hydrated");
+  assert.strictEqual(hydrated.hasForeignTaxId, true);
+  assert.strictEqual(hydrated.foreignTaxIdNumberMasked, "****");
+  assert.strictEqual(hydrated.step8Status, "COMPLETED");
+  console.log("  ✓ One aggregate payload and write-only sensitive fields verified.");
+}
+
+// -------------------------------------------------------------
+// Test 9: HTTPS Policy URL Enforcement
+// -------------------------------------------------------------
+console.log("\n▶ Test 9: HTTPS Policy URL Enforcement");
+{
+  for (const field of ["refundPolicyUrl", "termsOfServiceUrl", "privacyPolicyUrl"] as const) {
+    const httpOnly = { ...baseValidData, [field]: "http://insecure.rttmt.com/policy" };
+    const parsed = step8ComplianceSchema.safeParse(httpOnly);
+    assert.strictEqual(parsed.success, false, `${field} must reject plain http`);
+  }
+
+  const withSpace = { ...baseValidData, privacyPolicyUrl: "https://rttmt.com/priv acy" };
+  assert.strictEqual(
+    step8ComplianceSchema.safeParse(withSpace).success,
+    false,
+    "Whitespace inside a policy URL must be rejected"
+  );
+  console.log("  ✓ Non-HTTPS and malformed policy URLs rejected.");
 }
 
 console.log("\n🎉 ALL STEP 8 COMPLIANCE TESTS PASSED SUCCESSFULLY!\n");

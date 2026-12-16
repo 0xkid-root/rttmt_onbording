@@ -13,16 +13,16 @@ export function getCompanyDetails(onboardingReference: string): Promise<CompanyD
     .then((response) => response.data.data);
 }
 
+
 export function verifyCin(
   onboardingReference: string,
-  entityType: string,
   cinNumber: string
 ): Promise<CinVerificationResponse> {
   return axiosInstance
     .post<ApiResponse<CinVerificationResponse>>(
       API_ENDPOINTS.verifyCin(onboardingReference),
       undefined,
-      { params: { entityType, cinNumber } }
+      { params: { cinNumber } }
     )
     .then((response) => response.data.data);
 }

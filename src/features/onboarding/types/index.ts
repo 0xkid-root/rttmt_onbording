@@ -131,15 +131,18 @@ export interface Step5KYCData {
   designation: string;
   dateOfBirth?: string;
   personalPan: string;
+  panMasked?: string;
   isPanVerified?: boolean;
   panVerifiedName?: string;
   panVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
   idDocumentType: IdentityDocumentType;
   idDocumentNumber: string;
+  aadhaarMasked?: string;
   isIdVerified?: boolean;
   idVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
   signatoryEmail: string;
   signatoryPhone: string;
+  directorId?: number | null;
 
   // Dynamic multi-side document uploads
   identityProofFiles?: DocumentSideFiles;
@@ -206,6 +209,18 @@ export interface Step8ComplianceData {
   // Verifiable Regulatory Consent Audit Records
   complianceVersion?: string;
   consentTimestamp?: string;
+
+  // Server-owned audit metadata (read-only; never editable in the form)
+  hasForeignTaxId?: boolean;
+  foreignTaxIdNumberMasked?: string | null;
+  hasFatcaCrsGiinOrTin?: boolean;
+  fatcaCrsGiinOrTinMasked?: string | null;
+  pepEnhancedReviewRequired?: boolean;
+  restrictedBusinessDeclarationAt?: string;
+  pepDeclarationAt?: string;
+  fatcaCertificationAt?: string;
+  transactionMonitoringConsentAt?: string;
+  step8Status?: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
 
   // Backward-compatibility alias for legacy draft payloads
   creditCheckConsent?: boolean;

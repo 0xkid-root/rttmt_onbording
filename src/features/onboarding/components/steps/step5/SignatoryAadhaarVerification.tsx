@@ -1,143 +1,61 @@
-"use client";
+﻿"use client";
 
 import React from "react";
-import {
-  IdCard,
-  ShieldCheck,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
-} from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VerificationBadge } from "../../common/VerificationBadge";
 
-interface SignatoryAadhaarVerificationProps {
-  idDocumentNumber: string;
+interface Props {
+  aadhaarMasked?: string;
   isIdVerified: boolean;
-  isAadhaarVerifying: boolean;
-  aadhaarFeedback: string | null;
-  aadhaarVerificationError: string | null;
-  isKycVerified: boolean;
-  onAadhaarChange: (raw: string) => void;
-  onVerifyAadhaar: () => void;
+  aadhaarStatus: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
+  isBusy: boolean;
+  message: string | null;
+  error: string | null;
+  canStart: boolean;
+  onStart: () => void;
+  onCheck: () => void;
   stepErrors: Record<string, string>;
 }
 
-export function SignatoryAadhaarVerification({
-  idDocumentNumber,
-  isIdVerified,
-  isAadhaarVerifying,
-  aadhaarFeedback,
-  aadhaarVerificationError,
-  isKycVerified,
-  onAadhaarChange,
-  onVerifyAadhaar,
-  stepErrors,
-}: SignatoryAadhaarVerificationProps) {
+export function SignatoryAadhaarVerification({ aadhaarMasked, isIdVerified, aadhaarStatus, isBusy, message, error, canStart, onStart, onCheck, stepErrors }: Props) {
+  const status = aadhaarStatus === "VERIFIED" ? "VERIFIED" : aadhaarStatus === "FAILED" ? "FAILED" : aadhaarStatus === "PENDING" ? "PENDING" : "NOT_STARTED";
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <Label htmlFor="aadhaarNumber">
-          Aadhaar Number (12 digits / masked) <span className="text-destructive">*</span>
-        </Label>
-        {isIdVerified && (
-          <VerificationBadge status="VERIFIED" label="Verified" size="sm" />
-        )}
+    <div className="space-y-3 border-t border-border/60 pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium text-foreground">Aadhaar verification (DigiLocker)</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">The backend starts a DigiLocker verification and confirms the result. Aadhaar number is not stored by the onboarding form.</p>
+        </div>
+        <VerificationBadge status={status} label={isIdVerified ? "Aadhaar verified" : aadhaarStatus === "PENDING" ? "Pending" : aadhaarStatus === "FAILED" ? "Needs action" : "Not started"} size="sm" />
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-        <div className="relative flex-1">
-          <IdCard className="absolute left-3 top-2.5 size-4 text-muted-foreground pointer-events-none" />
-          <Input
-            id="aadhaarNumber"
-            maxLength={14}
-            value={idDocumentNumber}
-            onChange={(e) => onAadhaarChange(e.target.value)}
-            placeholder="XXXX XXXX 9034"
-            className="pl-9 font-mono text-sm uppercase"
-            aria-invalid={Boolean(
-              stepErrors["idDocumentNumber"] || aadhaarVerificationError
-            )}
-            aria-describedby={
-              stepErrors["idDocumentNumber"]
-                ? "idDocumentNumber-error"
-                : aadhaarVerificationError
-                ? "aadhaar-verification-error"
-                : undefined
-            }
-          />
-        </div>
+      {aadhaarMasked && <p className="text-xs text-muted-foreground">Verified Aadhaar: <span className="font-mono">{aadhaarMasked}</span></p>}
 
-        <Button
-          type="button"
-          variant={isIdVerified ? "outline" : "default"}
-          onClick={onVerifyAadhaar}
-          disabled={isAadhaarVerifying || !idDocumentNumber.trim()}
-          className="shrink-0 h-10 px-4"
-          aria-busy={isAadhaarVerifying}
-        >
-          {isAadhaarVerifying ? (
-            <>
-              <RefreshCw className="mr-2 size-3.5 animate-spin" />
-              Verifying Aadhaar
-            </>
-          ) : isIdVerified ? (
-            <>
-              <ShieldCheck className="mr-2 size-3.5 text-emerald-600 dark:text-emerald-400" />
-              Re-Verify Aadhaar
-            </>
-          ) : (
-            <>
-              <ShieldCheck className="mr-2 size-3.5" />
-              Verify Aadhaar
-            </>
-          )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={onStart} disabled={!canStart || isBusy}>
+          {isBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ExternalLink className="mr-2 size-4" />}
+          {aadhaarStatus === "PENDING" ? "Restart DigiLocker" : "Start DigiLocker verification"}
+        </Button>
+        <Button type="button" variant="outline" onClick={onCheck} disabled={!canStart || isBusy}>
+          <ShieldCheck className="mr-2 size-4" />Check status
         </Button>
       </div>
 
-      {/* Accessible Messages & Feedback */}
-      {stepErrors["idDocumentNumber"] && (
-        <p
-          id="idDocumentNumber-error"
-          role="alert"
-          className="text-xs font-medium text-destructive"
-        >
-          {stepErrors["idDocumentNumber"]}
-        </p>
-      )}
-
-      {aadhaarFeedback && (
-        <div
-          className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium pt-0.5"
-          role="status"
-        >
-          <CheckCircle2 className="size-3.5 shrink-0" />
-          <span>{aadhaarFeedback}</span>
+      {!canStart && <p className="text-xs text-muted-foreground">Save signatory details first so DigiLocker verification can be linked to this application.</p>}
+      {message && !error && (
+        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/30 p-3 text-xs text-foreground">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>{message}</span>
         </div>
       )}
-
-      {aadhaarVerificationError && (
-        <div
-          id="aadhaar-verification-error"
-          className="flex items-center gap-1.5 text-xs text-destructive font-medium pt-0.5"
-          role="alert"
-        >
-          <AlertCircle className="size-3.5 shrink-0" />
-          <span>{aadhaarVerificationError}</span>
+      {error && (
+        <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive" role="alert">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
-
-      {stepErrors["isKycVerified"] && !isKycVerified && (
-        <p
-          id="isKycVerified-error"
-          role="alert"
-          className="text-xs font-medium text-destructive"
-        >
-          {stepErrors["isKycVerified"]}
-        </p>
-      )}
+      {stepErrors.isKycVerified && <p className="text-xs text-destructive" role="alert">{stepErrors.isKycVerified}</p>}
     </div>
   );
 }

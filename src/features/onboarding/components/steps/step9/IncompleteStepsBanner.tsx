@@ -8,6 +8,7 @@ interface StepStatusItem {
   num: number;
   label: string;
   valid: boolean;
+  message?: string;
 }
 
 interface IncompleteStepsBannerProps {
@@ -44,6 +45,17 @@ export function IncompleteStepsBanner({
           </Button>
         ))}
       </div>
+      {incompleteSteps.some((s) => s.message) && (
+        <ul className="space-y-1 pt-1 text-[11px] text-warning">
+          {incompleteSteps
+            .filter((s) => s.message)
+            .map((s) => (
+              <li key={s.num}>
+                <span className="font-semibold">Step {s.num}:</span> {s.message}
+              </li>
+            ))}
+        </ul>
+      )}
     </div>
   );
 }

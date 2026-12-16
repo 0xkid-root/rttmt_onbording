@@ -274,6 +274,7 @@ export function formatTimelineTimestamp(timestamp?: string): string {
  * Public, free, and consumer webmail domains that are disallowed for official corporate merchant onboarding.
  */
 export const DISALLOWED_FREE_EMAIL_DOMAINS = new Set([
+  "gmail.com",
   "googlemail.com",
   "yahoo.com",
   "yahoo.co.in",

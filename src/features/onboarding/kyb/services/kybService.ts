@@ -135,9 +135,10 @@ export function filenameFromContentDisposition(header: string | undefined): stri
 }
 
 export const kybService = {
-  uploadDocument(reference: string, documentType: string, file: File, onProgress?: (progress: number) => void) {
+  uploadDocument(reference: string, documentType: string, file: File, onProgress?: (progress: number) => void, signatoryId?: number) {
     const body = new FormData();
     body.append("documentType", documentType);
+    if (typeof signatoryId === "number") body.append("signatoryId", String(signatoryId));
     body.append("file", file);
     return axiosInstance
       .post<ApiResponse<DocumentResponse>>(API_ENDPOINTS.kybDocuments(reference), body, {
