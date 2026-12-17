@@ -155,6 +155,7 @@ export const SAMPLE_DEMO_FORM_DATA: OnboardingFormData = {
     registrationNumber: "U72900MH2021PTC358912",
     isRegistryVerified: true,
     registryVerificationStatus: "VERIFIED",
+    companyDataSource: "DEMO",
     companyStatus: "ACTIVE",
     retrievedDirectors: [
       {

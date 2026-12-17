@@ -57,7 +57,6 @@ async function runTests() {
 
   try {
     axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
-      assert.equal(config.params.entityType, "PRIVATE_LIMITED");
       assert.equal(config.params.cinNumber, "U62013MH2021PTC362311");
       assert.equal(config.url, "/api/v1/onboarding/RTTMT-ONB-TEST/company-details/verify-cin");
       return {
@@ -104,7 +103,6 @@ async function runTests() {
 
     const cin = await verifyCin(
       "RTTMT-ONB-TEST",
-      "PRIVATE_LIMITED",
       "U62013MH2021PTC362311"
     );
     assert.equal(cin.completed, false);

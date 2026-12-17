@@ -84,7 +84,7 @@ export interface Step3CompanyDetailsData {
   hasNoGstDeclaration?: boolean;
   registrationNumber?: string; // CIN for Pvt/Public Ltd, LLPIN for LLP, Reg No for others
   isRegistryVerified?: boolean;
-  registryVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
+  registryVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED" | "UNAVAILABLE";
   companyStatus?: string;
   retrievedDirectors?: CompanyDirectorRecord[];
   companyRegistrationNumber?: string;
@@ -98,6 +98,12 @@ export interface Step3CompanyDetailsData {
   providerEntityType?: string;
   gstinVerificationStatus?: "NOT_STARTED" | "PENDING" | "VERIFIED" | "FAILED";
   verifiedGstin?: string;
+  companyDataSource?: "DEMO" | "BACKEND_SAVED" | "BACKEND_VERIFIED";
+  registryProvider?: string | null;
+  registryVerifiedAt?: string | null;
+  registryVerificationReference?: string | null;
+  lastBalanceSheetDate?: string | null;
+  lastAgmDate?: string | null;
 }
 
 // Step 4: Business Address

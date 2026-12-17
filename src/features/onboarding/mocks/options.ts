@@ -77,6 +77,24 @@ export interface EntityTypeOption {
   requiredKybDocs: string[];
 }
 
+// Display-only labels for known entity type codes. Backend enum values remain unchanged.
+export const ENTITY_TYPE_LABELS: Record<string, string> = {
+  PRIVATE_LIMITED: "Private Limited Company (Pvt Ltd)",
+  PUBLIC_LIMITED: "Public Limited Company",
+  LLP: "Limited Liability Partnership (LLP)",
+  SOLE_PROPRIETORSHIP: "Sole Proprietorship",
+  PARTNERSHIP: "Partnership Firm",
+  TRUST: "Trust",
+  SOCIETY: "Society",
+  SECTION_8: "Section 8 Company (NGO)",
+  TRUST_NGO: "Trust / Society / Section 8 NGO",
+};
+
+export function getEntityTypeLabel(value?: string | null): string {
+  if (!value) return "";
+  return ENTITY_TYPE_LABELS[value] || ENTITY_TYPE_OPTIONS.find((option) => option.value === value)?.label || value;
+}
+
 export const ENTITY_TYPE_OPTIONS: EntityTypeOption[] = [
   {
     value: "PRIVATE_LIMITED",

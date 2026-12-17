@@ -32,6 +32,33 @@ import { extractIncompleteStep } from "../review/services/reviewService";
 import type { OnboardingReviewResponse } from "../review/types";
 import type { SubmitOnboardingResponse } from "../compliance/types";
 
+/**
+ * Labels Step 3 company data with its source. Demo data must not keep the
+ * sample verification flags, so it can never be read as genuine MCA results.
+ */
+function markCompanyDataSource(
+  formData: OnboardingFormData,
+  source: "DEMO" | "BACKEND_SAVED" | "BACKEND_VERIFIED"
+): OnboardingFormData {
+  const step3 = { ...formData.step3, companyDataSource: source };
+  if (source === "DEMO") {
+    step3.isRegistryVerified = false;
+    step3.registryVerificationStatus = "NOT_STARTED";
+    step3.retrievedDirectors = [];
+    step3.companyStatus = undefined;
+    step3.companyRegistrationNumber = undefined;
+    step3.companyCategory = undefined;
+    step3.classOfCompany = undefined;
+    step3.companySubCategory = undefined;
+    step3.companyEmail = undefined;
+    step3.authorisedCapital = undefined;
+    step3.paidUpCapital = undefined;
+    step3.industry = undefined;
+    step3.providerEntityType = undefined;
+  }
+  return { ...formData, step3 };
+}
+
 /** Builds an idempotent success result when GET /review already says SUBMITTED. */
 function submissionFromReview(
   review: OnboardingReviewResponse
@@ -723,9 +750,10 @@ export function useOnboardingWizard(): WizardHookReturn {
 
   // Load demo data
   const loadDemoData = useCallback(() => {
-    setFormData(SAMPLE_DEMO_FORM_DATA);
+    const demoFormData = markCompanyDataSource(SAMPLE_DEMO_FORM_DATA, "DEMO");
+    setFormData(demoFormData);
     setStepErrors({});
-    saveDraftToStorage(SAMPLE_DEMO_FORM_DATA, currentStep);
+    saveDraftToStorage(demoFormData, currentStep);
     toast.success("Demo Data Loaded", {
       description: "Sample merchant details populated for testing.",
     });

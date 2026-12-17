@@ -7,7 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatPan, formatGstin } from "../../../utils/formatters";
 import { Step3CompanyDetailsData } from "../../../types";
-import { useVerifyGstin } from "../../../company-details/hooks/useCompanyDetails";
+import {
+  useSavedCompanyDetails,
+  useVerifyGstin,
+} from "../../../company-details/hooks/useCompanyDetails";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 
@@ -25,6 +28,16 @@ export function StatutoryTaxIdentifiersSection({
   isGstinRequired,
 }: StatutoryTaxIdentifiersSectionProps) {
   const verifyGstin = useVerifyGstin();
+  const savedCompanyDetails = useSavedCompanyDetails();
+  const gstinDetails = savedCompanyDetails.data?.gstinDetails;
+  const gstinStatus =
+    gstinDetails?.gstinStatus ||
+    gstinDetails?.status ||
+    (data.gstinVerificationStatus === "VERIFIED" ? "Verified" : data.gstinVerificationStatus);
+  const gstinLegalName =
+    gstinDetails?.legalName ||
+    gstinDetails?.gstinLegalName ||
+    savedCompanyDetails.data?.legalEntityName;
 
   const handleVerifyGstin = async () => {
     const gstin = (data.gstin || "").trim().toUpperCase();
@@ -182,6 +195,22 @@ export function StatutoryTaxIdentifiersSection({
           )}
         </div>
       </div>
+
+      {(data.gstin || gstinDetails) && (
+        <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs">
+          <p className="font-semibold text-foreground">GSTIN Verification Summary</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3 text-muted-foreground">
+            <span>GSTIN: <span className="font-medium text-foreground">{gstinDetails?.gstin || gstinDetails?.gstinVerifiedGstin || data.gstin || "—"}</span></span>
+            <span><span className="font-medium text-foreground"></span></span>
+            <span>Legal name: <span className="font-medium text-foreground">{gstinLegalName || "—"}</span></span>
+          </div>
+          {gstinDetails && (
+            <p className="mt-2 text-muted-foreground">
+              Registration status: <span className="font-medium text-foreground">{gstinStatus || "—"}</span>
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -135,6 +135,29 @@ export function loadDraftFromStorage(): {
     const parsed: StoredDraftPayload = JSON.parse(raw);
     if (!parsed || !parsed.formData) return null;
 
+    const step3Draft = parsed.formData.step3 as OnboardingFormData["step3"] | undefined;
+    const savedDemoCompanyData = Boolean(
+      step3Draft?.companyDataSource === "DEMO" ||
+        (step3Draft?.registrationNumber === "U72900MH2021PTC358912" &&
+          step3Draft?.legalEntityName === "RTTMT Technologies Private Limited")
+    );
+    if (step3Draft && savedDemoCompanyData) {
+      step3Draft.companyDataSource = "DEMO";
+      step3Draft.isRegistryVerified = false;
+      step3Draft.registryVerificationStatus = "NOT_STARTED";
+      step3Draft.retrievedDirectors = [];
+      step3Draft.companyStatus = undefined;
+      step3Draft.companyRegistrationNumber = undefined;
+      step3Draft.companyCategory = undefined;
+      step3Draft.classOfCompany = undefined;
+      step3Draft.companySubCategory = undefined;
+      step3Draft.companyEmail = undefined;
+      step3Draft.authorisedCapital = undefined;
+      step3Draft.paidUpCapital = undefined;
+      step3Draft.industry = undefined;
+      step3Draft.providerEntityType = undefined;
+    }
+
     // Merge with default data and safely migrate legacy step8 draft keys
     const rawStep8 = (parsed.formData.step8 || {}) as unknown as Record<string, unknown>;
     const migratedStep8: Step8ComplianceData = {
