@@ -69,14 +69,113 @@ export function useVerifyCin() {
 
 export function useVerifyGstin() {
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (gstinNumber: string) => {
       const onboardingReference = await ensureOnboardingSessionReady();
       if (!onboardingReference) throw new Error("The onboarding reference is missing.");
-      return service.verifyGstin(onboardingReference, gstinNumber);
+      return {
+        onboardingReference,
+        data: await service.verifyGstin(onboardingReference, gstinNumber),
+      };
     },
-    onSuccess: (data) => {
+    onSuccess: async ({ data, onboardingReference }, gstinNumber) => {
+      const queryKey = ["company-details", "saved", onboardingReference];
+      const verifiedGstin =
+        data.gstinVerifiedGstin || data.gstin || gstinNumber;
+      const isVerified = data.gstinVerificationStatus === "VERIFIED";
+
+      queryClient.setQueryData(queryKey, (current: import("../types").CompanyDetails | undefined) => {
+        if (!current || current.onboardingReference !== onboardingReference) return current;
+        if (isVerified) {
+          return {
+            ...current,
+            gstin: verifiedGstin,
+            gstinDetails: {
+              gstin: data.gstin,
+              gstinVerifiedGstin: data.gstinVerifiedGstin,
+              gstinVerificationStatus: data.gstinVerificationStatus,
+              gstinVerificationReference: data.gstinVerificationReference,
+              gstinVerifiedAt: data.gstinVerifiedAt,
+              gstinStatus: data.gstinStatus,
+              gstinLegalName: data.gstinLegalName,
+              gstinTradeName: data.gstinTradeName,
+              gstinRegistrationDate: data.gstinRegistrationDate,
+              gstinConstitutionOfBusiness: data.gstinConstitutionOfBusiness,
+              gstinNatureOfBusinessConstitution: data.gstinNatureOfBusinessConstitution,
+              gstinTaxpayerType: data.gstinTaxpayerType,
+              gstinCancellationDate: data.gstinCancellationDate,
+              gstinBusinessActivities: data.gstinBusinessActivities,
+              gstinStateJurisdiction: data.gstinStateJurisdiction,
+              gstinCentralJurisdiction: data.gstinCentralJurisdiction,
+              gstinAadhaarVerificationFlag: data.gstinAadhaarVerificationFlag,
+              gstinAadhaarVerificationDate: data.gstinAadhaarVerificationDate,
+              gstinEkycVerificationFlag: data.gstinEkycVerificationFlag,
+              gstinFieldVisitConducted: data.gstinFieldVisitConducted,
+              gstinEInvoiceStatus: data.gstinEInvoiceStatus,
+              gstinCompositionRegistration: data.gstinCompositionRegistration,
+              gstinServiceDetails: data.gstinServiceDetails,
+              gstinGoodsDetails: data.gstinGoodsDetails,
+            },
+          };
+        }
+        return {
+          ...current,
+          gstinDetails: {
+            gstin: gstinNumber,
+            gstinVerifiedGstin: null,
+            gstinVerificationStatus: data.gstinVerificationStatus,
+          },
+        };
+      });
+
+      await queryClient.invalidateQueries({ queryKey, exact: true });
+      await queryClient.refetchQueries({ queryKey, exact: true, type: "active" });
+
+      if (isVerified) {
+        queryClient.setQueryData(queryKey, (current: import("../types").CompanyDetails | undefined) => {
+          if (!current || current.onboardingReference !== onboardingReference) return current;
+          const nested = current.gstinDetails;
+          const fetchedGstin =
+            nested?.gstinVerifiedGstin ||
+            nested?.verifiedGstin ||
+            nested?.gstin ||
+            null;
+          if (fetchedGstin === verifiedGstin) return current;
+          return {
+            ...current,
+            gstin: verifiedGstin,
+            gstinDetails: {
+              gstin: data.gstin,
+              gstinVerifiedGstin: data.gstinVerifiedGstin,
+              gstinVerificationStatus: data.gstinVerificationStatus,
+              gstinVerificationReference: data.gstinVerificationReference,
+              gstinVerifiedAt: data.gstinVerifiedAt,
+              gstinStatus: data.gstinStatus,
+              gstinLegalName: data.gstinLegalName,
+              gstinTradeName: data.gstinTradeName,
+              gstinRegistrationDate: data.gstinRegistrationDate,
+              gstinConstitutionOfBusiness: data.gstinConstitutionOfBusiness,
+              gstinNatureOfBusinessConstitution: data.gstinNatureOfBusinessConstitution,
+              gstinTaxpayerType: data.gstinTaxpayerType,
+              gstinCancellationDate: data.gstinCancellationDate,
+              gstinBusinessActivities: data.gstinBusinessActivities,
+              gstinStateJurisdiction: data.gstinStateJurisdiction,
+              gstinCentralJurisdiction: data.gstinCentralJurisdiction,
+              gstinAadhaarVerificationFlag: data.gstinAadhaarVerificationFlag,
+              gstinAadhaarVerificationDate: data.gstinAadhaarVerificationDate,
+              gstinEkycVerificationFlag: data.gstinEkycVerificationFlag,
+              gstinFieldVisitConducted: data.gstinFieldVisitConducted,
+              gstinEInvoiceStatus: data.gstinEInvoiceStatus,
+              gstinCompositionRegistration: data.gstinCompositionRegistration,
+              gstinServiceDetails: data.gstinServiceDetails,
+              gstinGoodsDetails: data.gstinGoodsDetails,
+            },
+          };
+        });
+      }
+
       if (data.gstinVerificationStatus === "VERIFIED") {
         toast.success("GSTIN verified successfully");
       } else {

@@ -13,6 +13,7 @@ import {
 } from "../../../company-details/hooks/useCompanyDetails";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, ShieldCheck } from "lucide-react";
+import { useAppSelector } from "@/store/hooks";
 
 interface StatutoryTaxIdentifiersSectionProps {
   data: Step3CompanyDetailsData;
@@ -29,20 +30,42 @@ export function StatutoryTaxIdentifiersSection({
 }: StatutoryTaxIdentifiersSectionProps) {
   const verifyGstin = useVerifyGstin();
   const savedCompanyDetails = useSavedCompanyDetails();
+  const currentOnboardingReference = useAppSelector((state) => state.onboarding.onboardingReference);
   const gstinDetails = savedCompanyDetails.data?.gstinDetails;
-  const gstinStatus =
-    gstinDetails?.gstinStatus ||
-    gstinDetails?.status ||
-    (data.gstinVerificationStatus === "VERIFIED" ? "Verified" : data.gstinVerificationStatus);
-  const gstinLegalName =
-    gstinDetails?.legalName ||
-    gstinDetails?.gstinLegalName ||
-    savedCompanyDetails.data?.legalEntityName;
+  const currentGstin = (data.gstin || "").trim().toUpperCase();
+  const detailsGstin = (
+    gstinDetails?.gstinVerifiedGstin ||
+    gstinDetails?.verifiedGstin ||
+    gstinDetails?.gstin ||
+    ""
+  ).toString().toUpperCase();
+  const detailsVerificationStatus =
+    gstinDetails?.gstinVerificationStatus ||
+    gstinDetails?.verificationStatus ||
+    "";
+  const isVerifiedForCurrentGstin =
+    savedCompanyDetails.data?.onboardingReference === currentOnboardingReference &&
+    detailsGstin === currentGstin &&
+    (
+      (data.gstinVerificationStatus === "VERIFIED" &&
+        (data.verifiedGstin || "").toUpperCase() === currentGstin) ||
+      detailsVerificationStatus.toUpperCase() === "VERIFIED"
+    );
+  const gstinStatus = isVerifiedForCurrentGstin
+    ? (gstinDetails?.gstinStatus || gstinDetails?.status || "Verified")
+    : null;
+  const gstinLegalName = isVerifiedForCurrentGstin
+    ? (
+      gstinDetails?.gstinLegalName ||
+      gstinDetails?.legalName ||
+      savedCompanyDetails.data?.legalEntityName
+    )
+    : null;
 
   const handleVerifyGstin = async () => {
     const gstin = (data.gstin || "").trim().toUpperCase();
     if (!gstin) return;
-    const result = await verifyGstin.mutateAsync(gstin);
+    const { data: result } = await verifyGstin.mutateAsync(gstin);
     if (result.gstinVerificationStatus === "VERIFIED") {
       onUpdate({
         gstin: result.gstinVerifiedGstin || gstin,
@@ -196,19 +219,17 @@ export function StatutoryTaxIdentifiersSection({
         </div>
       </div>
 
-      {(data.gstin || gstinDetails) && (
+      {isVerifiedForCurrentGstin && (
         <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs">
           <p className="font-semibold text-foreground">GSTIN Verification Summary</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-3 text-muted-foreground">
-            <span>GSTIN: <span className="font-medium text-foreground">{gstinDetails?.gstin || gstinDetails?.gstinVerifiedGstin || data.gstin || "—"}</span></span>
-            <span><span className="font-medium text-foreground"></span></span>
+            <span>GSTIN: <span className="font-medium text-foreground">{currentGstin || "—"}</span></span>
+            <span>Status: <span className="font-medium text-foreground">{data.gstinVerificationStatus === "VERIFIED" ? "VERIFIED" : detailsVerificationStatus || "—"}</span></span>
             <span>Legal name: <span className="font-medium text-foreground">{gstinLegalName || "—"}</span></span>
           </div>
-          {gstinDetails && (
-            <p className="mt-2 text-muted-foreground">
-              Registration status: <span className="font-medium text-foreground">{gstinStatus || "—"}</span>
-            </p>
-          )}
+          <p className="mt-2 text-muted-foreground">
+            Registration status: <span className="font-medium text-foreground">{gstinStatus || "—"}</span>
+          </p>
         </div>
       )}
     </div>
