@@ -7,11 +7,14 @@ import { useOnboarding } from "../hooks/OnboardingContext";
 import { ONBOARDING_STEPS } from "../mocks/options";
 
 export function OnboardingSidebar() {
-  const { currentStep, completedSteps, goToStep } = useOnboarding();
-
-  const progressPercentage = Math.round(
-    (completedSteps.size / ONBOARDING_STEPS.length) * 100
-  );
+  const {
+    currentStep,
+    completedSteps,
+    goToStep,
+    progressPercentage,
+    progressCompletedCount,
+    progressTotalSteps,
+  } = useOnboarding();
 
   return (
     <aside className="w-80 shrink-0 hidden lg:block border-r border-border bg-card/60 p-6 space-y-6">
@@ -25,7 +28,7 @@ export function OnboardingSidebar() {
         </div>
         <Progress value={progressPercentage} className="h-1.5" />
         <p className="text-[11px] text-muted-foreground">
-          {completedSteps.size} of {ONBOARDING_STEPS.length} sections validated
+          {progressCompletedCount} of {progressTotalSteps} sections completed
         </p>
       </div>
 

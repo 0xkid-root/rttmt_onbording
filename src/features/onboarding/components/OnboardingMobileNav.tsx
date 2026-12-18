@@ -6,12 +6,8 @@ import { useOnboarding } from "../hooks/OnboardingContext";
 import { ONBOARDING_STEPS } from "../mocks/options";
 
 export function OnboardingMobileNav() {
-  const { currentStep, completedSteps, goToStep } = useOnboarding();
+  const { currentStep, completedSteps, goToStep, progressPercentage } = useOnboarding();
   const currentConfig = ONBOARDING_STEPS[currentStep - 1];
-
-  const progressPercentage = Math.round(
-    (completedSteps.size / ONBOARDING_STEPS.length) * 100
-  );
 
   return (
     <div className="lg:hidden border-b border-border bg-card p-4 space-y-3">

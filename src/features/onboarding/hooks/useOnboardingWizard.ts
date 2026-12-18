@@ -31,6 +31,11 @@ import { useOnboardingReview, useSubmitOnboarding } from "../review/hooks/useOnb
 import { extractIncompleteStep } from "../review/services/reviewService";
 import type { OnboardingReviewResponse } from "../review/types";
 import type { SubmitOnboardingResponse } from "../compliance/types";
+import {
+  clampOnboardingStep,
+  resolveWizardProgress,
+  shouldHydrateServerStep,
+} from "../utils/wizardProgress";
 
 /**
  * Labels Step 3 company data with its source. Demo data must not keep the
@@ -87,6 +92,9 @@ export interface WizardHookReturn {
   totalSteps: number;
   formData: OnboardingFormData;
   completedSteps: Set<number>;
+  progressPercentage: number;
+  progressCompletedCount: number;
+  progressTotalSteps: number;
   isSubmitting: boolean;
   stepErrors: Record<string, string>;
   isLoaded: boolean;
@@ -122,6 +130,8 @@ export function useOnboardingWizard(): WizardHookReturn {
   const step7ProgressRef = useRef(false);
   const step8SubmissionRef = useRef(false);
   const submittedHydrationRef = useRef(false);
+  const serverStepHydratedRef = useRef(false);
+  const manualNavigationRef = useRef(false);
   const [submission, setSubmission] = useState<SubmitOnboardingResponse | null>(null);
   const dispatch = useAppDispatch();
   const step6Review = useStep6Review();
@@ -165,6 +175,42 @@ export function useOnboardingWizard(): WizardHookReturn {
         currentStep: 9,
       })
     );
+  }, [dispatch, onboardingReview.data]);
+
+  // Restore the server-owned DRAFT step once review data is available. This
+  // fixes reloads/resume where local draft step is stale, but must never
+  // override a step the merchant has already navigated to in this session.
+  useEffect(() => {
+    const review = onboardingReview.data;
+    if (
+      !shouldHydrateServerStep({
+        hasHydratedServerStep: serverStepHydratedRef.current,
+        hasManualNavigation: manualNavigationRef.current,
+        lifecycleStatus: review?.lifecycleStatus,
+        reviewCurrentStep: review?.currentStep,
+      })
+    ) {
+      return;
+    }
+    if (!review || typeof review.currentStep !== "number") return;
+
+    serverStepHydratedRef.current = true;
+    const clampedStep = clampOnboardingStep(review.currentStep);
+    const timer = window.setTimeout(() => {
+      setCurrentStep((prev) => (prev === clampedStep ? prev : clampedStep));
+    }, 0);
+
+    const currentStage =
+      typeof review.currentStage === "number" && Number.isFinite(review.currentStage)
+        ? Math.min(6, Math.max(1, Math.round(review.currentStage)))
+        : null;
+    if (currentStage !== null) {
+      dispatch(setApplicationProgress({ currentStage, currentStep: clampedStep }));
+      // Keep persisted session progress in sync with the server-owned step so
+      // reload restoration and Step 2+ guards don't drift on stale local values.
+      updateStoredOnboardingProgress(currentStage, clampedStep);
+    }
+    return () => window.clearTimeout(timer);
   }, [dispatch, onboardingReview.data]);
 
   // Update specific step slice
@@ -288,6 +334,15 @@ export function useOnboardingWizard(): WizardHookReturn {
     return set;
   }, [compliance.query.data, step6Review.data, step7Review.data, validateStep]);
 
+  const progress = resolveWizardProgress(
+    onboardingReview.data?.completion,
+    completedSteps.size,
+    9
+  );
+  const progressCompletedCount = progress.completedCount;
+  const progressTotalSteps = progress.totalSteps;
+  const progressPercentage = progress.percentage;
+
   // Navigate to specific step with sequential validation of intermediate steps
   const goToStep = useCallback(
     async (step: number) => {
@@ -295,6 +350,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
       // Allow navigating backward freely
       if (step < currentStep) {
+        manualNavigationRef.current = true;
         setStepErrors({});
         setCurrentStep(step);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -306,6 +362,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         if (i === 6) {
           const result = await step6Review.refetch();
           if (!isStep6Completed(result.data)) {
+            manualNavigationRef.current = true;
             setCurrentStep(6);
             toast.error("Step 6 is not complete on the backend yet.", {
               description: "Finish the required KYB documents and ownership declaration, then retry.",
@@ -317,12 +374,14 @@ export function useOnboardingWizard(): WizardHookReturn {
         }
         if (i === 7) {
           if (isSettlementSubmissionInFlight()) {
+            manualNavigationRef.current = true;
             setCurrentStep(7);
             toast.info("Please wait for Penny Drop verification to finish before continuing.");
             return;
           }
           const result = await step7Review.refetch();
           if (result.isError || !isStep7Completed(result.data)) {
+            manualNavigationRef.current = true;
             setCurrentStep(7);
             toast.error("Step 7 is not complete on the backend yet.", {
               description: "Save the settlement account and complete Penny Drop verification before continuing.",
@@ -334,6 +393,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         }
         const { isValid, errors } = validateStep(i);
         if (!isValid) {
+          manualNavigationRef.current = true;
           setCurrentStep(i);
           setStepErrors(errors);
           const firstError = Object.values(errors)[0] || "Please fill in all required fields";
@@ -345,6 +405,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         }
       }
 
+      manualNavigationRef.current = true;
       setStepErrors({});
       setCurrentStep(step);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -366,6 +427,7 @@ export function useOnboardingWizard(): WizardHookReturn {
           });
           return false;
         }
+        manualNavigationRef.current = true;
         setCurrentStep(7);
         setStepErrors({});
         saveDraftToStorage(formData, 7);
@@ -400,6 +462,7 @@ export function useOnboardingWizard(): WizardHookReturn {
           });
           return false;
         }
+        manualNavigationRef.current = true;
         setCurrentStep(8);
         setStepErrors({});
         saveDraftToStorage(formData, 8);
@@ -445,6 +508,7 @@ export function useOnboardingWizard(): WizardHookReturn {
           description: `Application ${application.onboardingReference} is ready for Step 2.`,
         });
 
+        manualNavigationRef.current = true;
         setCurrentStep(application.currentStep);
         setStepErrors({});
         saveDraftToStorage(formData, application.currentStep);
@@ -497,6 +561,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
         dispatch(setApplicationProgress({ currentStage: 2, currentStep: 3 }));
         updateStoredOnboardingProgress(2, 3);
+        manualNavigationRef.current = true;
         setCurrentStep(3);
         setStepErrors({});
         saveDraftToStorage({
@@ -553,6 +618,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
         dispatch(setApplicationProgress({ currentStage: 3, currentStep: 4 }));
         updateStoredOnboardingProgress(3, 4);
+        manualNavigationRef.current = true;
         setCurrentStep(4);
         setStepErrors({});
         saveDraftToStorage(formData, 4);
@@ -619,6 +685,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
         dispatch(setApplicationProgress({ currentStage: 4, currentStep: 5 }));
         updateStoredOnboardingProgress(4, 5);
+        manualNavigationRef.current = true;
         setCurrentStep(5);
         setStepErrors({});
         saveDraftToStorage({
@@ -667,6 +734,7 @@ export function useOnboardingWizard(): WizardHookReturn {
         );
 
         if (earlierMissing) {
+          manualNavigationRef.current = true;
           setCurrentStep(earlierMissing.step);
           setStepErrors({});
           saveDraftToStorage(nextFormData, earlierMissing.step);
@@ -689,6 +757,7 @@ export function useOnboardingWizard(): WizardHookReturn {
           return false;
         }
 
+        manualNavigationRef.current = true;
         setCurrentStep(9);
         setStepErrors({});
         saveDraftToStorage(nextFormData, 9);
@@ -720,6 +789,7 @@ export function useOnboardingWizard(): WizardHookReturn {
 
     if (currentStep < 9) {
       const next = currentStep + 1;
+      manualNavigationRef.current = true;
       setCurrentStep(next);
       setStepErrors({});
       saveDraftToStorage(formData, next);
@@ -734,6 +804,7 @@ export function useOnboardingWizard(): WizardHookReturn {
   const prevStep = useCallback(() => {
     if (currentStep > 1) {
       const prev = currentStep - 1;
+      manualNavigationRef.current = true;
       setCurrentStep(prev);
       setStepErrors({});
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -903,6 +974,9 @@ export function useOnboardingWizard(): WizardHookReturn {
     totalSteps: 9,
     formData,
     completedSteps,
+    progressPercentage,
+    progressCompletedCount,
+    progressTotalSteps,
     isSubmitting,
     stepErrors,
     isLoaded,
